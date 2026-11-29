@@ -69,7 +69,7 @@ flowchart LR
 | 6 | Gateway | Encounter Service | HTTPS/TLS + JWT | Encounters and battles |
 | 7 | Auth Service | Player Service | HTTPS/TLS | Create player after registration |
 | 8 | Player Service | Monster Service | HTTPS/TLS | Initialize collection |
-| 9 | Encounter Service | Monster Service | HTTPS/TLS | Load battle monsters |
+| 9 | Encounter Service | Monster Service | HTTPS/TLS | Load battle monsters and grant battle experience |
 | 10 | Encounter Service | Simulator Service | HTTPS/TLS | Execute battle simulation |
 | 11 | Auth Service | Auth PostgreSQL | JDBC | Accounts and credentials |
 | 12 | Player Service | Player PostgreSQL | JDBC | Player profile data |
@@ -142,11 +142,11 @@ flowchart LR
     Frontend -.->|"22 GET /api/players/me/progress + JWT"| Gateway
     Gateway -.->|"23 GET /api/players/me/progress + JWT"| Player
 
-    Frontend -.->|"24 GET /api/monsters/{monsterId} + JWT"| Gateway
-    Gateway -.->|"25 GET /api/monsters/{monsterId} + JWT"| Monster
+    Frontend -->|"24 GET /api/monsters/{monsterId} + JWT"| Gateway
+    Gateway -->|"25 GET /api/monsters/{monsterId} + JWT"| Monster
 
-    Frontend -.->|"26 POST /api/monsters/{monsterId}/stat-points + JWT"| Gateway
-    Gateway -.->|"27 POST /api/monsters/{monsterId}/stat-points + JWT"| Monster
+    Frontend -->|"26 POST /api/monsters/{monsterId}/stat-points + JWT"| Gateway
+    Gateway -->|"27 POST /api/monsters/{monsterId}/stat-points + JWT"| Monster
 
     Frontend -->|"28 GET /api/encounters/battles + JWT"| Gateway
     Gateway -->|"29 GET /api/encounters/battles + JWT"| Encounter
@@ -158,13 +158,14 @@ flowchart LR
     Player -->|"33 PUT /internal/accounts/{accountId}/collection over HTTPS"| Monster
     Encounter -->|"34 POST /internal/accounts/{accountId}/battle-monsters over HTTPS"| Monster
     Encounter -->|"35 POST /internal/battles over HTTPS"| Simulator
+    Encounter -->|"34a POST /internal/accounts/{accountId}/monsters/experience over HTTPS"| Monster
 
     Auth -->|"36 JDBC + DB credentials"| AuthDB
     Player -->|"37 JDBC + DB credentials"| PlayerDB
     Monster -->|"38 JDBC + DB credentials"| MonsterDB
     Encounter -->|"39 JDBC + DB credentials"| EncounterDB
 
-    linkStyle 21,22,23,24,25,26 stroke:#d97706,stroke-width:2px
+    linkStyle 21,22 stroke:#d97706,stroke-width:2px
 ```
 
 **Legend:**
@@ -206,10 +207,10 @@ private service network and configured TLS trust.
 | 21 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `POST /api/encounters/{encounterId}/battles` | Initiate and execute encounter battle |
 | 22 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/players/me/progress` | Request player progress (mock-backed in frontend) |
 | 23 | Gateway Service | Player Service | HTTPS/TLS + JWT | `GET /api/players/me/progress` | Retrieve player progress (mock-backed in frontend) |
-| 24 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/monsters/{monsterId}` | Request specific monster details (mock-backed in frontend) |
-| 25 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `GET /api/monsters/{monsterId}` | Retrieve specific monster details (mock-backed in frontend) |
-| 26 | Frontend | Gateway Service | HTTPS + JWT | `POST /api/monsters/{monsterId}/stat-points` | Submit monster stat-point allocation (mock-backed in frontend) |
-| 27 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `POST /api/monsters/{monsterId}/stat-points` | Allocate monster stat points (mock-backed in frontend) |
+| 24 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/monsters/{monsterId}` | Request specific monster details |
+| 25 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `GET /api/monsters/{monsterId}` | Retrieve specific monster details |
+| 26 | Frontend | Gateway Service | HTTPS + JWT | `POST /api/monsters/{monsterId}/stat-points` | Submit monster stat-point allocation |
+| 27 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `POST /api/monsters/{monsterId}/stat-points` | Allocate monster stat points |
 | 28 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/encounters/battles` | Request battle history list |
 | 29 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `GET /api/encounters/battles` | Retrieve battle history list |
 | 30 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/encounters/battles/{battleId}` | Request specific battle details |
@@ -217,6 +218,7 @@ private service network and configured TLS trust.
 | 32 | Auth Service | Player Service | HTTPS/TLS | `POST /internal/players` | Create player profile after registration |
 | 33 | Player Service | Monster Service | HTTPS/TLS | `PUT /internal/accounts/{accountId}/collection` | Initialize starter monster collection |
 | 34 | Encounter Service | Monster Service | HTTPS/TLS | `POST /internal/accounts/{accountId}/battle-monsters` | Load battle monsters for encounter |
+| 34a | Encounter Service | Monster Service | HTTPS/TLS | `POST /internal/accounts/{accountId}/monsters/experience` | Grant post-battle experience to team monsters |
 | 35 | Encounter Service | Simulator Service | HTTPS/TLS | `POST /internal/battles` | Execute battle simulation |
 | 36 | Auth Service | Auth PostgreSQL | JDBC | — | Read/write accounts and credentials |
 | 37 | Player Service | Player PostgreSQL | JDBC | — | Read/write player profile data |

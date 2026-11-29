@@ -37,7 +37,30 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200': { description: Monster details }
+        '200': { description: "Monster details, including level, XP, pending stat points and upgrade history" }
+        '404': { description: Monster not found or owned by another account }
+  /api/monsters/{monsterId}/stat-points:
+    post:
+      summary: Spend one pending stat point on a monster
+      description: >
+        Consumes one pending stat point (earned by levelling up) and increases the chosen stat
+        permanently: +1 strength, accuracy or agility, +5 hp. The upgrade is added to the monster's
+        upgrade history.
+      parameters:
+        - name: monsterId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SpendStatPointRequest' }
+      responses:
+        '200': { description: "The updated monster (stats, remaining pending points and upgrade history)" }
+        '400': { description: Missing or unknown stat }
+        '404': { description: Monster not found or owned by another account }
+        '409': { description: "The monster has no pending stat points (code monster.no_stat_points)" }
   /api/monsters/team:
     get:
       summary: Get the current team
@@ -58,3 +81,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  schemas:
+    SpendStatPointRequest:
+      type: object
+      required: [stat]
+      properties:
+        stat:
+          type: string
+          enum: [strength, hp, accuracy, agility]
