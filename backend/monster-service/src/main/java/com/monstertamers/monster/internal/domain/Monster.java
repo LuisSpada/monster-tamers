@@ -1,5 +1,6 @@
 package com.monstertamers.monster.internal.domain;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -8,8 +9,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
@@ -65,7 +71,72 @@ public class Monster {
     @Column(name = "obtained_at", nullable = false, insertable = false, updatable = false)
     private Instant obtainedAt;
 
+    @OneToMany(mappedBy = "monster", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("createdAt ASC")
+    @BatchSize(size = 50)
+    private List<StatUpgrade> upgrades = new ArrayList<>();
+
     public String getDisplayName() {
         return (nickname != null && !nickname.isBlank()) ? nickname : species.getName();
+    }
+
+    /**
+     * Adds XP, levelling up as many times as needed (one pending point per level).
+     * At max level XP is ignored.
+     *
+     * @return number of levels gained
+     */
+    public int grantXp(int amount) {
+        if (amount <= 0 || level >= MonsterProgression.MAX_LEVEL) {
+            return 0;
+        }
+        int fromLevel = level;
+        xp += amount;
+        while (level < MonsterProgression.MAX_LEVEL && xp >= MonsterProgression.xpToNext(level)) {
+            xp -= MonsterProgression.xpToNext(level);
+            level++;
+            pendingPoints++;
+        }
+        if (level >= MonsterProgression.MAX_LEVEL) {
+            xp = 0;
+        }
+        return level - fromLevel;
+    }
+
+    /** Spends one pending point on {@code stat}; callers must check {@link #getPendingPoints()} first. */
+    public StatUpgrade spendPoint(Stat stat) {
+        if (pendingPoints <= 0) {
+            throw new IllegalStateException("No pending stat points");
+        }
+        pendingPoints--;
+        int newValue = statValue(stat) + MonsterProgression.increment(stat);
+        setStatValue(stat, newValue);
+
+        StatUpgrade upgrade = new StatUpgrade();
+        upgrade.setMonster(this);
+        upgrade.setStat(stat);
+        upgrade.setNewValue(newValue);
+        upgrade.setLevelAtUpgrade(level);
+        upgrade.setCreatedAt(Instant.now());
+        upgrades.add(upgrade);
+        return upgrade;
+    }
+
+    public int statValue(Stat stat) {
+        return switch (stat) {
+            case STRENGTH -> strength;
+            case HP -> hp;
+            case ACCURACY -> accuracy;
+            case AGILITY -> agility;
+        };
+    }
+
+    private void setStatValue(Stat stat, int value) {
+        switch (stat) {
+            case STRENGTH -> strength = value;
+            case HP -> hp = value;
+            case ACCURACY -> accuracy = value;
+            case AGILITY -> agility = value;
+        }
     }
 }

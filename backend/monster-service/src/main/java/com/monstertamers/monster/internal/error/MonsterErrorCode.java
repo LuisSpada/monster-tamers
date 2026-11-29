@@ -21,6 +21,11 @@ public enum MonsterErrorCode implements ErrorCode {
         HttpStatus.NOT_FOUND,
         "Monster species not found"
     ),
+    NO_STAT_POINTS(
+        "monster.no_stat_points",
+        HttpStatus.CONFLICT,
+        "This monster has no unspent stat points"
+    ),
     TEAM_DUPLICATE_MONSTER(
         "team.duplicate_monster",
         HttpStatus.UNPROCESSABLE_CONTENT,

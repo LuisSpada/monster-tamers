@@ -1,20 +1,27 @@
 package com.monstertamers.monster.internal.web.mapper;
+
 import com.monstertamers.monster.internal.domain.Monster;
+import com.monstertamers.monster.internal.domain.MonsterProgression;
 import com.monstertamers.monster.internal.domain.MonsterSpecies;
+import com.monstertamers.monster.internal.domain.StatUpgrade;
 import com.monstertamers.monster.internal.web.dto.response.MonsterDto;
 import com.monstertamers.monster.internal.web.dto.response.MonsterSpeciesDto;
 import com.monstertamers.monster.internal.web.dto.response.ProgressDto;
 import com.monstertamers.monster.internal.web.dto.response.SkillDto;
+import com.monstertamers.monster.internal.web.dto.response.StatUpgradeDto;
 import com.monstertamers.monster.internal.web.dto.response.StatsDto;
 import com.monstertamers.monster.internal.web.dto.response.TraitDto;
 import java.util.List;
 import org.springframework.stereotype.Component;
+
 @Component
 public class MonsterMapper {
-    private static final int MAX_LEVEL = 10;
+
     public MonsterDto toDto(Monster monster) {
         MonsterSpecies species = monster.getSpecies();
-        Integer xpToNext = monster.getLevel() >= MAX_LEVEL ? null : monster.getLevel() * 100;
+        Integer xpToNext = monster.getLevel() >= MonsterProgression.MAX_LEVEL
+                ? null
+                : MonsterProgression.xpToNext(monster.getLevel());
         return MonsterDto.builder()
                 .id(monster.getId())
                 .name(monster.getDisplayName())
@@ -42,9 +49,20 @@ public class MonsterMapper {
                         .accuracy(monster.getAccuracy())
                         .agility(monster.getAgility())
                         .build())
-                .upgrades(List.of())
+                .upgrades(monster.getUpgrades().stream().map(this::toUpgradeDto).toList())
                 .build();
     }
+
+    private StatUpgradeDto toUpgradeDto(StatUpgrade upgrade) {
+        return StatUpgradeDto.builder()
+                .id(upgrade.getId())
+                .stat(upgrade.getStat())
+                .newValue(upgrade.getNewValue())
+                .levelAtUpgrade(upgrade.getLevelAtUpgrade())
+                .at(upgrade.getCreatedAt())
+                .build();
+    }
+
     public MonsterSpeciesDto toSpeciesDto(MonsterSpecies species) {
         return MonsterSpeciesDto.builder()
                 .id(species.getId())

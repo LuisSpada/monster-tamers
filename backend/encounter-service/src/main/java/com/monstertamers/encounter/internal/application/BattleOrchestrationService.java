@@ -108,7 +108,12 @@ public class BattleOrchestrationService {
                 simulatorResponse
         );
 
-        BattleRewards rewards = battleRewardService.grant(accountId, encounter, simulatorResponse.outcome());
+        BattleRewards rewards = battleRewardService.grant(
+        accountId,
+        encounter,
+        simulatorResponse.outcome(),
+        request.monsterIds()
+        );
 
         BattleResultDto result = battleHistoryService.save(
                 accountId,

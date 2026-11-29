@@ -179,10 +179,7 @@ export function BattleReport({
         <Panel title="Rewards">
           {!hasRewards ? (
             <p className="text-sm text-muted">
-              Battle rewards and
-              progression are not
-              available from the backend
-              yet.
+              No rewards were recorded for this battle.
             </p>
           ) : (
             <>

@@ -1,9 +1,13 @@
 package com.monstertamers.monster.internal.application;
 
 import com.monstertamers.monster.internal.domain.Monster;
+import com.monstertamers.monster.internal.domain.MonsterProgression;
 import com.monstertamers.monster.internal.domain.MonsterSpecies;
+import com.monstertamers.monster.internal.domain.Stat;
 import com.monstertamers.monster.internal.error.MonsterErrorCode;
 import com.monstertamers.monster.internal.integration.dto.AddMonsterRequest;
+import com.monstertamers.monster.internal.integration.dto.ExperienceResultDto;
+import com.monstertamers.monster.internal.integration.dto.GrantExperienceRequest;
 import com.monstertamers.monster.internal.persistence.MonsterRepository;
 import com.monstertamers.monster.internal.persistence.MonsterSpeciesRepository;
 import com.monstertamers.monster.internal.web.dto.response.MonsterDto;
@@ -33,9 +37,7 @@ public class MonsterService {
     private final MonsterGenerator monsterGenerator;
 
     @Transactional(readOnly = true)
-    public List<MonsterDto> findAll(
-            UUID accountId
-    ) {
+    public List<MonsterDto> findAll(UUID accountId) {
         return monsterRepository
                 .findAllByAccountId(accountId)
                 .stream()
@@ -44,53 +46,25 @@ public class MonsterService {
     }
 
     @Transactional(readOnly = true)
-    public MonsterDto findById(
-            UUID monsterId,
-            UUID accountId
-    ) {
+    public MonsterDto findById(UUID monsterId, UUID accountId) {
         return monsterRepository
-                .findByIdAndAccountId(
-                        monsterId,
-                        accountId
-                )
+                .findByIdAndAccountId(monsterId, accountId)
                 .map(monsterMapper::toDto)
-                .orElseThrow(() ->
-                        new ApiException(
-                                MonsterErrorCode
-                                        .MONSTER_NOT_FOUND
-                        )
-                );
+                .orElseThrow(() -> new ApiException(MonsterErrorCode.MONSTER_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)
-    public List<MonsterDto> findOwnedForBattle(
-            UUID accountId,
-            List<UUID> monsterIds
-    ) {
+    public List<MonsterDto> findOwnedForBattle(UUID accountId, List<UUID> monsterIds) {
         validateBattleMonsterIds(monsterIds);
 
         Map<UUID, Monster> monstersById =
                 monsterRepository
-                        .findAllByIdInAndAccountId(
-                                monsterIds,
-                                accountId
-                        )
+                        .findAllByIdInAndAccountId(monsterIds, accountId)
                         .stream()
-                        .collect(
-                                Collectors.toMap(
-                                        Monster::getId,
-                                        monster -> monster
-                                )
-                        );
+                        .collect(Collectors.toMap(Monster::getId, monster -> monster));
 
-        if (
-                monstersById.size()
-                        != monsterIds.size()
-        ) {
-            throw new ApiException(
-                    MonsterErrorCode
-                            .TEAM_MONSTER_NOT_OWNED
-            );
+        if (monstersById.size() != monsterIds.size()) {
+            throw new ApiException(MonsterErrorCode.TEAM_MONSTER_NOT_OWNED);
         }
 
         return monsterIds
@@ -101,18 +75,9 @@ public class MonsterService {
     }
 
     @Transactional
-    public void initCollection(
-            UUID accountId
-    ) {
-        if (
-                monsterRepository
-                        .existsByAccountId(accountId)
-        ) {
-            log.info(
-                    "Account {} already has monsters, starters skipped",
-                    accountId
-            );
-
+    public void initCollection(UUID accountId) {
+        if (monsterRepository.existsByAccountId(accountId)) {
+            log.info("Account {} already has monsters, starters skipped", accountId);
             return;
         }
         List<MonsterSpecies> speciesPool = monsterSpeciesRepository.findAll();
@@ -120,15 +85,11 @@ public class MonsterService {
         List<Monster> starters = Stream.generate(() -> monsterGenerator.generateRandom(speciesPool))
                 .limit(STARTER_COUNT)
                 .peek(monster -> monster.setAccountId(accountId))
-                        .toList();
+                .toList();
 
         monsterRepository.saveAll(starters);
 
-        log.info(
-                "Account {} received {} starter monsters",
-                accountId,
-                starters.size()
-        );
+        log.info("Account {} received {} starter monsters", accountId, starters.size());
     }
 
     @Transactional
@@ -149,34 +110,76 @@ public class MonsterService {
         return monsterMapper.toDto(monster);
     }
 
-    private void validateBattleMonsterIds(
-            List<UUID> monsterIds
-    ) {
+    /** Spends one pending point on {@code stat}. Row-locked so concurrent requests cannot double-spend. */
+    @Transactional
+    public MonsterDto spendStatPoint(UUID monsterId, UUID accountId, Stat stat) {
+        Monster monster = monsterRepository
+                .findWithLockByIdAndAccountId(monsterId, accountId)
+                .orElseThrow(() -> new ApiException(MonsterErrorCode.MONSTER_NOT_FOUND));
+
+        if (monster.getPendingPoints() <= 0) {
+            throw new ApiException(MonsterErrorCode.NO_STAT_POINTS);
+        }
+
+        monster.spendPoint(stat);
+
+        log.info("Monster {} of account {} upgraded {}", monsterId, accountId, stat);
+
+        return monsterMapper.toDto(monster);
+    }
+
+    /**
+     * Grants post-battle experience to the given monsters. {@code baseXp} is scaled per monster by its Talent;
+     * results are returned in request order.
+     */
+    @Transactional
+    public List<ExperienceResultDto> grantExperience(UUID accountId, GrantExperienceRequest request) {
+        List<UUID> ids = request.monsterIds();
+        validateBattleMonsterIds(ids);
+
+        Map<UUID, Monster> byId = monsterRepository
+                .findAllWithLockByIdInAndAccountId(ids, accountId)
+                .stream()
+                .collect(Collectors.toMap(Monster::getId, monster -> monster));
+
+        if (byId.size() != ids.size()) {
+            throw new ApiException(MonsterErrorCode.TEAM_MONSTER_NOT_OWNED);
+        }
+
+        return ids.stream()
+                .map(byId::get)
+                .map(monster -> {
+                    int fromLevel = monster.getLevel();
+                    int gained = fromLevel >= MonsterProgression.MAX_LEVEL
+                            ? 0
+                            : MonsterProgression.scaleByTalent(request.baseXp(), monster.getTalent());
+                    int levelsGained = monster.grantXp(gained);
+                    return new ExperienceResultDto(
+                            monster.getId(),
+                            monster.getDisplayName(),
+                            gained,
+                            fromLevel,
+                            monster.getLevel(),
+                            levelsGained
+                    );
+                })
+                .toList();
+    }
+
+    private void validateBattleMonsterIds(List<UUID> monsterIds) {
         if (
                 monsterIds == null
                         || monsterIds.isEmpty()
-                        || monsterIds.size()
-                        > MAX_BATTLE_TEAM_SIZE
-                        || monsterIds.stream()
-                        .anyMatch(id -> id == null)
+                        || monsterIds.size() > MAX_BATTLE_TEAM_SIZE
+                        || monsterIds.stream().anyMatch(id -> id == null)
         ) {
-            throw new ApiException(
-                    MonsterErrorCode
-                            .TEAM_MONSTER_NOT_OWNED
-            );
+            throw new ApiException(MonsterErrorCode.TEAM_MONSTER_NOT_OWNED);
         }
 
-        long uniqueIdCount =
-                monsterIds
-                        .stream()
-                        .distinct()
-                        .count();
+        long uniqueIdCount = monsterIds.stream().distinct().count();
 
         if (uniqueIdCount != monsterIds.size()) {
-            throw new ApiException(
-                    MonsterErrorCode
-                            .TEAM_DUPLICATE_MONSTER
-            );
+            throw new ApiException(MonsterErrorCode.TEAM_DUPLICATE_MONSTER);
         }
     }
 }

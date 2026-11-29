@@ -195,7 +195,7 @@ class BattleOrchestrationServiceTest {
         );
 
         BattleRewards rewards = new BattleRewards();
-        when(battleRewardService.grant(ACCOUNT_ID, encounter, BattleOutcome.victory)).thenReturn(rewards);
+        when(battleRewardService.grant(ACCOUNT_ID, encounter, BattleOutcome.victory, requestedIds)).thenReturn(rewards);
 
         when(
                 battleHistoryService.save(
