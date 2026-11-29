@@ -9,10 +9,12 @@ import type {
   BattleSummary,
   Egg,
   Encounter,
+  LevelUp,
   Monster,
   MonsterSpecies,
   PlayerProgress,
   TeamState,
+  XpAward,
 } from "../domain/types";
 
 interface BackendBattleResult {
@@ -25,6 +27,8 @@ interface BackendBattleResult {
   rounds: number;
   participants: BattleParticipant[];
   rewards: {
+    xp?: XpAward[];
+    levelUps?: LevelUp[];
     egg: Egg | null;
   };
   events: BattleEvent[];
@@ -44,10 +48,13 @@ function toBattleResult(
     participants: response.participants,
     events: response.events,
     rewards: {
-      xp: [],
-      levelUps: [],
+      // Battles saved before XP was persisted have no xp/levelUps fields.
+      xp: response.rewards.xp ?? [],
+      levelUps: response.rewards.levelUps ?? [],
       egg: response.rewards.egg,
-      finalBossDefeated: false,
+      finalBossDefeated:
+        response.outcome === "victory" &&
+        response.finalBoss,
     },
   };
 }

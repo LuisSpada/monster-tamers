@@ -66,7 +66,7 @@ documents are the runtime source of truth if an endpoint changes.
 
 ## Implementation status
 
-Current progress can be seen in the associated GitHub issuesand the Project.
+Current progress can be seen in the associated GitHub issues and the Project.
 The status below follows the delivery structure and user-story numbering from
 the `Acceptance-Criteria.pdf` used for this submission. The assessment refers
 to the acceptance criteria, not only to whether a screen or backend class
@@ -80,10 +80,10 @@ exists:
   available.
 
 The frontend uses a hybrid service layer. Authentication, monster collection,
-monster species catalogue, teams, encounter lists/details, starting a battle
-and battle history call the real Gateway. Player progress, monster detail/stat
-upgrades and captured-monster rewards still use mock or in-memory fallback data
-where the backend contract is not finished.
+monster species catalogue, teams, encounter lists/details, starting a battle,
+battle history, monster details and stat-point spending call the real
+Gateway. Player progress still uses mock or in-memory fallback data where the
+backend contract is not finished.
 
 ### First delivery: 15.11.26
 
@@ -112,14 +112,13 @@ where the backend contract is not finished.
   `/api/monsters/species/{speciesId}`) backed by the `monster_species`
   catalogue table, and the frontend Monsters page (`/monsters`) displays all
   monster species in the game with search and class filtering.
-- **US-11 - View a monster's image and characteristics: Partially
-  implemented.** The collection and detail pages show images, classes, stats,
-  skills, traits and progression, but detail retrieval is not yet fully
-  connected for every flow and uses fallback data in the hybrid frontend.
-- **US-12 - Add an earned or captured monster to the collection: Partially
-  implemented.** The mock battle flow can hatch an egg and add it to mock
-  state. The real battle response does not yet persist and expose the reward
-  through the integrated frontend/backend flow.
+- **US-11 - View a monster's image and characteristics: Implemented.** The
+  collection and detail pages show images, classes, stats, skills, traits and
+  progression, all loaded from the real Monster Service through the Gateway.
+- **US-12 - Add an earned or captured monster to the collection:
+  Implemented.** A victory can grant an egg: the Encounter Service asks the
+  Monster Service to hatch a new monster into the account's collection,
+  persists the reward with the battle and returns it in the battle result.
 
 #### Teams
 
@@ -177,8 +176,9 @@ where the backend contract is not finished.
 - **US-25 - Protect collection, history and progress from tampering or loss:
   Partially implemented.** Service-owned PostgreSQL persistence, ownership
   checks, validation, input/error handling and persisted battle-history lookup
-  are present. Complete persisted player-progress retrieval and stat-upgrade
-  persistence are not yet available through the frontend.
+  are present, as are persisted XP, level-ups and stat upgrades. Complete
+  persisted player-progress retrieval is not yet available through the
+  frontend.
 
 ### Our requirements: 15.12.26
 
@@ -188,10 +188,11 @@ where the backend contract is not finished.
   descriptions and class-based information are shown on monster and profile
   screens, but there is no dedicated class page with the specified progression
   view.
-- **US-31 - Level up a monster and choose a stat: Partially implemented.**
-  The detail page supports choosing a stat after XP is gained in the mock
-  battle flow. The real backend does not yet expose the corresponding
-  persistent level-up/stat-upgrade operation.
+- **US-31 - Level up a monster and choose a stat: Implemented.**
+  Battles grant XP to every team monster (scaled by its Talent), each level
+  gained awards one stat point, and the detail page spends points through
+  `POST /api/monsters/{monsterId}/stat-points`. Levels, XP, points and the
+  upgrade history are persisted by the Monster Service.
 
 #### Player Interface
 
@@ -214,10 +215,10 @@ where the backend contract is not finished.
   generated automatically; there is no starting-monster selection screen.
 - **US-08 - Choose a faction or starting affiliation: Not implemented.**
   Factions or equivalent affiliations are not modelled.
-- **US-13 - Improve or customize monsters: Partially implemented.** The
-  frontend mock supports XP, level-ups and stat allocation, but the complete
-  class-specific skill-tree/customization flow is not implemented against the
-  backend.
+- **US-13 - Improve or customize monsters: Partially implemented.** XP,
+  level-ups and stat allocation are persisted by the backend and used by the
+  frontend, but the class-specific skill-tree/customization flow (for example
+  renaming) is not implemented.
 
 #### Encounters
 
@@ -260,8 +261,8 @@ the user stories above.
 
 **Still missing or incomplete**
 
-- The frontend is not yet fully connected to the backend: progress, rewards
-  and stat upgrades still have mock or in-memory fallbacks.
+- The frontend is not yet fully connected to the backend: player progress
+  still has a mock fallback.
 - Some business logic still exists in the frontend mock service for local
   simulation. The final client should delegate all authoritative rules and
   state changes to backend services.
@@ -307,15 +308,16 @@ the user stories above.
   includes history and profile screens.
 - Backend services, rather than a client-provided outcome, calculate the real
   battle result in the integrated flow.
+- Battles award XP to every team monster, level-ups grant stat points, and
+  stat upgrades are persisted and shown in the monster's upgrade history.
 
 **Still missing or incomplete**
 
-- Captured/earned-monster rewards, XP/stat upgrades and player progress are
-  not yet consistently persisted and retrieved end to end.
+- Player progress is not yet retrieved from the backend end to end.
 - The frontend profile flow is therefore not yet reliable after logout and
   login or after restarting the application.
 - The final frontend must remove mock business logic and use the backend as the
-  authoritative source for rewards and progress.
+  authoritative source for player progress.
 
 #### Testing
 

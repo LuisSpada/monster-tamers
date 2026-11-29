@@ -25,6 +25,9 @@ paths:
   /api/encounters/{encounterId}/battles:
     post:
       summary: Start a battle
+      description: >
+        Runs the battle with the given ordered team. Every team monster earns experience
+        (reduced after a defeat) and may level up; a victory can also grant an egg.
       parameters:
         - name: encounterId
           in: path
@@ -36,7 +39,11 @@ paths:
           application/json:
             schema: { type: object, additionalProperties: true }
       responses:
-        '200': { description: Battle result }
+        '200':
+          description: Battle result, including rewards (egg, xp, levelUps)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleResult' }
   /api/encounters/battles:
     get:
       summary: List the authenticated account's battles newest first
@@ -51,7 +58,11 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200': { description: Battle result }
+        '200':
+          description: Battle result, including rewards (egg, xp, levelUps)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleResult' }
         '404': { description: Battle not found }
 components:
   securitySchemes:
@@ -59,3 +70,47 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  schemas:
+    BattleResult:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid }
+        encounterName: { type: string }
+        finalBoss: { type: boolean }
+        playedAt: { type: string, format: date-time }
+        outcome: { type: string, enum: [victory, defeat] }
+        rounds: { type: integer }
+        participants: { type: array, items: { type: object, additionalProperties: true } }
+        rewards: { $ref: '#/components/schemas/BattleRewards' }
+        events: { type: array, items: { type: object, additionalProperties: true } }
+    BattleRewards:
+      type: object
+      properties:
+        egg:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: The monster hatched from an egg, if one was awarded
+        xp:
+          type: array
+          description: Experience earned by each team monster (Talent already applied)
+          items: { $ref: '#/components/schemas/XpAward' }
+        levelUps:
+          type: array
+          description: Monsters that gained at least one level; each level grants one stat point
+          items: { $ref: '#/components/schemas/LevelUp' }
+    XpAward:
+      type: object
+      properties:
+        monsterId: { type: string, format: uuid }
+        name: { type: string }
+        xpGained: { type: integer, minimum: 0 }
+    LevelUp:
+      type: object
+      properties:
+        monsterId: { type: string, format: uuid }
+        name: { type: string }
+        fromLevel: { type: integer }
+        toLevel: { type: integer }
+        pointsGained: { type: integer }

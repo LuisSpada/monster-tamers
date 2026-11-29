@@ -10,6 +10,8 @@ import {
  *
  * HTTP-backed operations:
  * - monsters.listMonsters()
+ * - monsters.getMonster()
+ * - monsters.spendStatPoint()
  * - teams.getTeam()
  * - teams.saveTeam()
  * - encounters.listEncounters()
@@ -20,8 +22,6 @@ import {
  *
  * Mock-backed operations:
  * - players.getProgress()
- * - monsters.getMonster()
- * - monsters.spendStatPoint()
  */
 export function createHybridServices(
   baseUrl: string,
@@ -38,7 +38,7 @@ export function createHybridServices(
 
     monsters: {
       getMonster:
-        mockServices.monsters.getMonster,
+        httpServices.monsters.getMonster,
 
       listMonsters:
         httpServices.monsters.listMonsters,
@@ -47,7 +47,7 @@ export function createHybridServices(
         httpServices.monsters.listSpecies,
 
       spendStatPoint:
-        mockServices.monsters
+        httpServices.monsters
           .spendStatPoint,
     },
 
