@@ -2,6 +2,7 @@ package com.monstertamers.encounter.internal.persistence;
 
 import com.monstertamers.encounter.internal.domain.AccountEncounterProgress;
 import com.monstertamers.encounter.internal.domain.AccountEncounterProgressId;
+import com.monstertamers.encounter.internal.domain.EncounterStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,4 +17,6 @@ public interface AccountEncounterProgressRepository
             UUID accountId,
             UUID encounterId
     );
+
+    long countByAccountIdAndStatus(UUID accountId, EncounterStatus status);
 }

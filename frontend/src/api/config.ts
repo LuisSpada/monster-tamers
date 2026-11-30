@@ -3,14 +3,13 @@
  *
  * VITE_API_MODE
  *   "mock" uses mock implementations for every service.
- *   "http" uses the backend for integrated operations and
- *   preserves mocks for operations that are not integrated yet.
+ *   "http" uses the backend for every operation.
  *
  * VITE_GATEWAY_BASE_URL
  *   Base URL of the API Gateway.
  *
  * VITE_MOCK_LATENCY_MS
- *   Simulated latency for operations that remain mock-backed.
+ *   Simulated latency of the mock services (mock mode only).
  */
 export type ApiMode = "mock" | "http";
 

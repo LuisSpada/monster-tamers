@@ -8,7 +8,7 @@
 - Auth Service owns registration, confirmation and login.
 - Each business service owns its own database.
 - Auth Service calls Player Service.
-- Player Service calls Monster Service.
+- Player Service calls Monster Service and Encounter Service.
 - Encounter Service calls Monster Service and Simulator Service.
 
 ## Data Flow Diagram (DFD)
@@ -48,6 +48,7 @@ flowchart LR
 
     Auth -->|"7 HTTPS"| Player
     Player -->|"8 HTTPS"| Monster
+    Player -->|"8a HTTPS"| Encounter
     Encounter -->|"9 HTTPS"| Monster
     Encounter -->|"10 HTTPS"| Simulator
 
@@ -68,7 +69,8 @@ flowchart LR
 | 5 | Gateway | Monster Service | HTTPS/TLS + JWT | Collection, species catalogue, and teams |
 | 6 | Gateway | Encounter Service | HTTPS/TLS + JWT | Encounters and battles |
 | 7 | Auth Service | Player Service | HTTPS/TLS | Create player after registration |
-| 8 | Player Service | Monster Service | HTTPS/TLS | Initialize collection |
+| 8 | Player Service | Monster Service | HTTPS/TLS | Initialize collection and read the collection summary |
+| 8a | Player Service | Encounter Service | HTTPS/TLS | Read the encounter progress summary |
 | 9 | Encounter Service | Monster Service | HTTPS/TLS | Load battle monsters and grant battle experience |
 | 10 | Encounter Service | Simulator Service | HTTPS/TLS | Execute battle simulation |
 | 11 | Auth Service | Auth PostgreSQL | JDBC | Accounts and credentials |
@@ -79,8 +81,8 @@ flowchart LR
 ## Detailed Data Flow Diagram: Individual API Calls
 
 This version expands the aggregated flows above. Each currently active HTTP
-operation is represented by its own arrow. Operations that remain mock-backed
-in the frontend are depicted in orange.
+operation is represented by its own arrow. Every operation is backed by the real
+services; none remain mock-backed in the frontend.
 
 ```mermaid
 flowchart LR
@@ -139,8 +141,8 @@ flowchart LR
     Frontend -->|"20 POST /api/encounters/{encounterId}/battles + JWT"| Gateway
     Gateway -->|"21 POST /api/encounters/{encounterId}/battles + JWT"| Encounter
 
-    Frontend -.->|"22 GET /api/players/me/progress + JWT"| Gateway
-    Gateway -.->|"23 GET /api/players/me/progress + JWT"| Player
+    Frontend -->|"22 GET /api/players/me/progress + JWT"| Gateway
+    Gateway -->|"23 GET /api/players/me/progress + JWT"| Player
 
     Frontend -->|"24 GET /api/monsters/{monsterId} + JWT"| Gateway
     Gateway -->|"25 GET /api/monsters/{monsterId} + JWT"| Monster
@@ -159,19 +161,20 @@ flowchart LR
     Encounter -->|"34 POST /internal/accounts/{accountId}/battle-monsters over HTTPS"| Monster
     Encounter -->|"35 POST /internal/battles over HTTPS"| Simulator
     Encounter -->|"34a POST /internal/accounts/{accountId}/monsters/experience over HTTPS"| Monster
+    Player -->|"35a GET /internal/accounts/{accountId}/summary over HTTPS"| Monster
+    Player -->|"35b GET /internal/accounts/{accountId}/progress-summary over HTTPS"| Encounter
 
     Auth -->|"36 JDBC + DB credentials"| AuthDB
     Player -->|"37 JDBC + DB credentials"| PlayerDB
     Monster -->|"38 JDBC + DB credentials"| MonsterDB
     Encounter -->|"39 JDBC + DB credentials"| EncounterDB
 
-    linkStyle 21,22 stroke:#d97706,stroke-width:2px
 ```
 
 **Legend:**
 
 - Solid arrow: implemented and active in frontend HTTP mode.
-- Orange dashed arrow: HTTP adapter/backend operation exists, but the frontend currently uses mock or in-memory behavior.
+- Orange dashed arrow: reserved for an operation where the frontend still uses mock or in-memory behavior (currently none).
 - Authentication operations are public.
 - Public game API operations require a JWT.
 - Internal service calls bypass the Gateway and use the private TLS network.
@@ -205,8 +208,8 @@ private service network and configured TLS trust.
 | 19 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `GET /api/encounters/{encounterId}` | Retrieve specific encounter details |
 | 20 | Frontend | Gateway Service | HTTPS + JWT | `POST /api/encounters/{encounterId}/battles` | Request battle execution in encounter |
 | 21 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `POST /api/encounters/{encounterId}/battles` | Initiate and execute encounter battle |
-| 22 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/players/me/progress` | Request player progress (mock-backed in frontend) |
-| 23 | Gateway Service | Player Service | HTTPS/TLS + JWT | `GET /api/players/me/progress` | Retrieve player progress (mock-backed in frontend) |
+| 22 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/players/me/progress` | Request player progress |
+| 23 | Gateway Service | Player Service | HTTPS/TLS + JWT | `GET /api/players/me/progress` | Retrieve player progress |
 | 24 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/monsters/{monsterId}` | Request specific monster details |
 | 25 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `GET /api/monsters/{monsterId}` | Retrieve specific monster details |
 | 26 | Frontend | Gateway Service | HTTPS + JWT | `POST /api/monsters/{monsterId}/stat-points` | Submit monster stat-point allocation |
@@ -220,6 +223,8 @@ private service network and configured TLS trust.
 | 34 | Encounter Service | Monster Service | HTTPS/TLS | `POST /internal/accounts/{accountId}/battle-monsters` | Load battle monsters for encounter |
 | 34a | Encounter Service | Monster Service | HTTPS/TLS | `POST /internal/accounts/{accountId}/monsters/experience` | Grant post-battle experience to team monsters |
 | 35 | Encounter Service | Simulator Service | HTTPS/TLS | `POST /internal/battles` | Execute battle simulation |
+| 35a | Player Service | Monster Service | HTTPS/TLS | `GET /internal/accounts/{accountId}/summary` | Collection size, team size and pending stat points for the player progress |
+| 35b | Player Service | Encounter Service | HTTPS/TLS | `GET /internal/accounts/{accountId}/progress-summary` | Cleared encounters, wins/losses and final-boss status for the player progress |
 | 36 | Auth Service | Auth PostgreSQL | JDBC | — | Read/write accounts and credentials |
 | 37 | Player Service | Player PostgreSQL | JDBC | — | Read/write player profile data |
 | 38 | Monster Service | Monster PostgreSQL | JDBC | — | Read/write monsters, species catalogue, and teams |

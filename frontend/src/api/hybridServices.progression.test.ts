@@ -4,7 +4,6 @@ import { createHybridServices } from "./hybridServices";
 
 const baseUrl = "http://localhost:8080";
 const monsterId = "44ed4dd1-6abd-4991-97cc-86bf95429a10";
-const otherMonsterId = "729827c5-0848-4898-bd4a-959a6d49fb92";
 const encounterId = "00000000-0000-0000-0000-000000000005";
 
 const backendMonster = {
@@ -137,14 +136,49 @@ describe("hybrid services: monster progression via backend", () => {
     expect(result.rewards.finalBossDefeated).toBe(true);
   });
 
-  it("keeps only the player progress mock-backed", async () => {
-    const fetchMock = vi.fn();
+  it("loads the player progress from the backend", async () => {
+    setAccessToken("progress-token");
+    const progress = {
+      playerName: "Tamer-1234",
+      collectionSize: 8,
+      teamSize: 3,
+      encountersCleared: 3,
+      encountersTotal: 5,
+      pendingPoints: 2,
+      finalBossDefeated: false,
+      wins: 7,
+      losses: 2,
+    };
+    const fetchMock = vi.fn().mockResolvedValue(json(progress));
     vi.stubGlobal("fetch", fetchMock);
 
     const services = createHybridServices(baseUrl, { latencyMs: 0 });
-    await services.players.getProgress();
+    const result = await services.players.getProgress();
 
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(otherMonsterId).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/players/me/progress`,
+      expect.objectContaining({
+        method: "GET",
+        headers: expect.objectContaining({ Authorization: "Bearer progress-token" }),
+      }),
+    );
+    expect(result).toEqual(progress);
+  });
+
+  it("surfaces a backend error while loading the player progress", async () => {
+    setAccessToken("progress-token");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        json({ status: 502, code: "player.progress_unavailable", detail: "Player progress could not be loaded" }, 502),
+      ),
+    );
+
+    const services = createHybridServices(baseUrl, { latencyMs: 0 });
+
+    await expect(services.players.getProgress()).rejects.toMatchObject({
+      status: 502,
+      code: "player.progress_unavailable",
+    });
   });
 });
