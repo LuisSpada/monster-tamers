@@ -1,85 +1,19 @@
 import type { Services } from "./contracts";
 import { createHttpServices } from "./httpServices";
-import {
-  createMockServices,
-  type MockOptions,
-} from "./mock/mockServices";
+import type { MockOptions } from "./mock/mockServices";
 
 /**
- * Uses the real backend for functionality that has been integrated.
+ * Every operation is now backed by the real Gateway, including the player progress, which the
+ * Player Service composes from the persisted monster and encounter data.
  *
- * HTTP-backed operations:
- * - monsters.listMonsters()
- * - monsters.getMonster()
- * - monsters.spendStatPoint()
- * - teams.getTeam()
- * - teams.saveTeam()
- * - encounters.listEncounters()
- * - encounters.getEncounter()
- * - battles.startBattle()
- * - history.listBattles()
- * - history.getBattle()
- *
- * Mock-backed operations:
- * - players.getProgress()
+ * The name and the second parameter are kept so existing call sites and tests keep working;
+ * mock options only matter for the pure mock mode (see createServices).
  */
 export function createHybridServices(
   baseUrl: string,
   mockOptions: MockOptions = {},
 ): Services {
-  const mockServices =
-    createMockServices(mockOptions);
+  void mockOptions;
 
-  const httpServices =
-    createHttpServices(baseUrl);
-
-  return {
-    players: mockServices.players,
-
-    monsters: {
-      getMonster:
-        httpServices.monsters.getMonster,
-
-      listMonsters:
-        httpServices.monsters.listMonsters,
-
-      listSpecies:
-        httpServices.monsters.listSpecies,
-
-      spendStatPoint:
-        httpServices.monsters
-          .spendStatPoint,
-    },
-
-    teams: {
-      getTeam:
-        httpServices.teams.getTeam,
-
-      saveTeam:
-        httpServices.teams.saveTeam,
-    },
-
-    encounters: {
-      listEncounters:
-        httpServices.encounters
-          .listEncounters,
-
-      getEncounter:
-        httpServices.encounters
-          .getEncounter,
-    },
-
-    battles: {
-      startBattle:
-        httpServices.battles.startBattle,
-    },
-
-    history: {
-      listBattles:
-        httpServices.history.listBattles,
-
-      getBattle:
-        httpServices.history.getBattle,
-    },
-  };
+  return createHttpServices(baseUrl);
 }

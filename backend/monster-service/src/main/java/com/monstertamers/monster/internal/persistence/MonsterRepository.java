@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface MonsterRepository
         extends JpaRepository<Monster, UUID> {
@@ -20,7 +22,13 @@ public interface MonsterRepository
 
     boolean existsByAccountId(UUID accountId);
 
+    long countByAccountId(UUID accountId);
+
     long countByIdInAndAccountId(Collection<UUID> ids, UUID accountId);
+
+    /** Total unspent stat points over the whole collection (0 for an empty collection). */
+    @Query("select coalesce(sum(m.pendingPoints), 0L) from Monster m where m.accountId = :accountId")
+    long sumPendingPointsByAccountId(@Param("accountId") UUID accountId);
 
     /** Row-locked variants: progression changes must not race (double spend, lost XP). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

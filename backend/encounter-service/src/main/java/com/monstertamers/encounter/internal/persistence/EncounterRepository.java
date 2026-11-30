@@ -11,4 +11,6 @@ public interface EncounterRepository extends JpaRepository<Encounter, UUID> {
     List<Encounter> findAllByOrderByOrderAsc();
 
     Optional<Encounter> findFirstByOrderGreaterThanOrderByOrderAsc(int order);
+
+    List<Encounter> findAllByFinalBossTrue();
 }

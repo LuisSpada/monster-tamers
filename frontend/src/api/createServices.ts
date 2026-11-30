@@ -13,8 +13,7 @@ import { createMockServices } from "./mock/mockServices";
  * - Every service uses local mock data.
  *
  * HTTP mode:
- * - Integrated operations use the real backend.
- * - Operations not yet integrated remain mock-backed.
+ * - Every operation uses the real backend through the Gateway.
  */
 export function createServices(
   mode: ApiMode = apiConfig.mode,

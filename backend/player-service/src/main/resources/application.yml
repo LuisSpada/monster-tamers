@@ -22,6 +22,11 @@ spring:
         connect-timeout: ${MONSTER_CONNECT_TIMEOUT:2s}
         read-timeout: ${MONSTER_READ_TIMEOUT:3s}
 
+      encounter:
+        base-url: ${ENCOUNTER_BASE_URL:https://localhost:8084}
+        connect-timeout: ${ENCOUNTER_CONNECT_TIMEOUT:2s}
+        read-timeout: ${ENCOUNTER_READ_TIMEOUT:3s}
+
 app:
   jwt:
     secret: ${JWT_SECRET:}

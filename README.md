@@ -82,8 +82,8 @@ exists:
 The frontend uses a hybrid service layer. Authentication, monster collection,
 monster species catalogue, teams, encounter lists/details, starting a battle,
 battle history, monster details and stat-point spending call the real
-Gateway. Player progress still uses mock or in-memory fallback data where the
-backend contract is not finished.
+Gateway. Player progress is composed by the Player Service from the Monster and
+Encounter Services.
 
 ### First delivery: 15.11.26
 
@@ -95,10 +95,12 @@ backend contract is not finished.
   initialization.
 - **US-02 - Log in: Implemented.** The login form calls the Auth Service,
   receives a JWT, stores the access token and protects the game routes.
-- **US-03 - Have my progress available when I return: Partially
-  implemented.** The profile page displays progress and the backend persists
-  core domain data, but the frontend progress service currently uses fixtures
-  rather than a complete authenticated progress endpoint.
+- **US-03 - Have my progress available when I return: Implemented.** The
+  Player Service composes the player's progress (collection and team size,
+  pending stat points, cleared encounters, wins and losses, final boss) from
+  the persisted Monster and Encounter data. The home and profile pages load it
+  through `GET /api/players/me/progress`, so it is available after logging in
+  again.
 
 #### Monster Collection
 
@@ -176,9 +178,8 @@ backend contract is not finished.
 - **US-25 - Protect collection, history and progress from tampering or loss:
   Partially implemented.** Service-owned PostgreSQL persistence, ownership
   checks, validation, input/error handling and persisted battle-history lookup
-  are present, as are persisted XP, level-ups and stat upgrades. Complete
-  persisted player-progress retrieval is not yet available through the
-  frontend.
+  are present, as are persisted XP, level-ups, stat upgrades and the
+  player-progress summary.
 
 ### Our requirements: 15.12.26
 
@@ -196,10 +197,9 @@ backend contract is not finished.
 
 #### Player Interface
 
-- **US-29 - View player profile: Partially implemented.** A profile page
-  displays name, collection, team, wins, losses and encounter progress, but
-  progress data is still partly fixture-backed and is not yet fully supplied
-  by the authenticated Player Service.
+- **US-29 - View player profile: Implemented.** A profile page displays name,
+  collection, team, wins, losses and encounter progress, all supplied by the
+  authenticated Player Service.
 
 ### Nice to have: 15.12.26
 
@@ -261,8 +261,8 @@ the user stories above.
 
 **Still missing or incomplete**
 
-- The frontend is not yet fully connected to the backend: player progress
-  still has a mock fallback.
+- In HTTP mode the frontend uses the backend for every operation; the mock
+  services remain only for local development and tests.
 - Some business logic still exists in the frontend mock service for local
   simulation. The final client should delegate all authoritative rules and
   state changes to backend services.
@@ -310,14 +310,14 @@ the user stories above.
   battle result in the integrated flow.
 - Battles award XP to every team monster, level-ups grant stat points, and
   stat upgrades are persisted and shown in the monster's upgrade history.
+- The player's overall progress is composed by the Player Service from the
+  Monster and Encounter Services and survives logout, login and restarts.
 
 **Still missing or incomplete**
 
-- Player progress is not yet retrieved from the backend end to end.
-- The frontend profile flow is therefore not yet reliable after logout and
-  login or after restarting the application.
-- The final frontend must remove mock business logic and use the backend as the
-  authoritative source for player progress.
+- No functional gap is known in the core loop. The remaining mock business
+  logic is only used by the mock mode; in HTTP mode the backend is the
+  authoritative source for rewards and progress.
 
 #### Testing
 
