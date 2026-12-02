@@ -56,6 +56,7 @@ export function CollectionPage() {
     () => (state.status === "success" ? filterAndSort(state.data.list, query, monsterClass, sort, onlyPoints) : []),
     [state, query, monsterClass, sort, onlyPoints],
   );
+  const filtersActive = query.trim() !== "" || monsterClass !== "All" || onlyPoints;
   const clearFilters = () => {
     setQuery("");
     setMonsterClass("All");
@@ -125,9 +126,16 @@ export function CollectionPage() {
               </div>
             </Panel>
 
-            <p aria-live="polite" className="text-sm text-muted">
-              Showing {visible.length} of {state.data.list.length} monsters
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p aria-live="polite" className="text-sm text-muted">
+                Showing {visible.length} of {state.data.list.length} monsters
+              </p>
+              {filtersActive && (
+                <button type="button" onClick={clearFilters} className={cn(btnSecondary, "px-3 py-1")}>
+                  Reset filters
+                </button>
+              )}
+            </div>
 
             {state.data.list.length === 0 ? (
               <EmptyState

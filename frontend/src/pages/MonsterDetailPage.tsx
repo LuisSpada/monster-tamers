@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Sparkles } from "lucide-react";
 import { paths } from "../app/paths";
 import { useServices } from "../api/useServices";
-import { getErrorMessage } from "../api/errors";
+import { getErrorMessage, nullIfNotFound } from "../api/errors";
 import { PageHeader } from "../components/common/PageHeader";
 import { EmptyState, ErrorState, LoadingState } from "../components/game/AsyncState";
 import { ClassBadge } from "../components/game/ClassBadge";
@@ -29,7 +29,8 @@ export function MonsterDetailPage() {
 function MonsterDetailView({ monsterId }: { monsterId: string }) {
   const { monsters, teams } = useServices();
   const load = useCallback(async () => {
-    const [monster, team] = await Promise.all([monsters.getMonster(monsterId), teams.getTeam()]);
+    // An unknown monster, or one owned by another account, is a normal "not found" screen rather than an error.
+    const [monster, team] = await Promise.all([monsters.getMonster(monsterId).catch(nullIfNotFound), teams.getTeam()]);
     return { monster, slot: team.monsterIds.indexOf(monsterId) };
   }, [monsters, teams, monsterId]);
   const { state, reload } = useAsync(load);
@@ -64,6 +65,13 @@ function MonsterDetailView({ monsterId }: { monsterId: string }) {
 
         {state.status === "loading" && <LoadingState label="Loading monster…" />}
         {state.status === "error" && <ErrorState message={state.message} onRetry={reload} />}
+        {state.status === "success" && !monster && (
+          <EmptyState
+            title="Monster not found"
+            description="This monster does not exist or is not in your collection."
+            action={<Link to={paths.collection} className={btnPrimary}>Go to your collection</Link>}
+          />
+        )}
         {state.status === "success" && monster && (
           <>
             <Panel className={cn("relative overflow-hidden bg-gradient-to-br to-card/90", CLASS_TINT[monster.monsterClass])}>
