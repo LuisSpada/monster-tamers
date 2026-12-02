@@ -173,4 +173,57 @@ describe("CollectionPage", () => {
       screen.getByText("Showing 0 of 0 monsters"),
     ).toBeTruthy();
   });
+
+  const cardHrefs = () =>
+    screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "")
+      .filter((href) => href.startsWith("/collection/"));
+
+  it("finds monsters by name", async () => {
+    renderPage(<CollectionPage />);
+    await screen.findByText("Fierce Fox");
+
+    fireEvent.change(screen.getByLabelText(/search by name/i), { target: { value: "fox" } });
+
+    expect(screen.getByText(/Showing 1 of 8/)).toBeTruthy();
+    expect(screen.getByText("Fierce Fox")).toBeTruthy();
+    expect(screen.queryByText("Calm Drake")).toBeNull();
+  });
+
+  it("filters monsters that have unspent stat points", async () => {
+    renderPage(<CollectionPage />);
+    await screen.findByText("Fierce Fox");
+
+    fireEvent.click(screen.getByLabelText("Has unspent points"));
+
+    expect(screen.getByText(/Showing 2 of 8/)).toBeTruthy();
+    expect(cardHrefs()).toEqual(["/collection/m1", "/collection/m2"]);
+  });
+
+  it.each([
+    ["level", "/collection/m6"],
+    ["talent", "/collection/m5"],
+    ["name", "/collection/m5"],
+    ["newest", "/collection/m7"],
+  ])("sorts by %s", async (sort, firstHref) => {
+    renderPage(<CollectionPage />);
+    await screen.findByText("Fierce Fox");
+
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: sort } });
+
+    expect(cardHrefs()[0]).toBe(firstHref);
+  });
+
+  it("offers a reset while filters are active", async () => {
+    renderPage(<CollectionPage />);
+    await screen.findByText("Fierce Fox");
+    expect(screen.queryByRole("button", { name: "Reset filters" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Shaman" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+
+    expect(screen.getByText(/Showing 8 of 8/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reset filters" })).toBeNull();
+  });
 });

@@ -10,13 +10,22 @@ paths:
   /api/monsters:
     get:
       summary: List the current monster collection
+      description: Returns only the monsters of the account in the JWT subject.
       responses:
-        '200': { description: Monster collection }
+        '200':
+          description: Monster collection (empty when the account owns no monster)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Monster' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/monsters/species:
     get:
       summary: List all monster species in the game
       responses:
         '200': { description: Monster species catalogue }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/monsters/species/{speciesId}:
     get:
       summary: Get a monster species by ID
@@ -27,18 +36,32 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200': { description: Monster species details }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Monster species not found }
   /api/monsters/{monsterId}:
     get:
-      summary: Get a monster
+      summary: Get one of the authenticated account's monsters
+      description: >
+        The account comes only from the JWT subject. An unknown monster and a monster owned by another
+        account return the same 404, so the existence of other players' monsters is not revealed.
       parameters:
         - name: monsterId
           in: path
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200': { description: "Monster details, including level, XP, pending stat points and upgrade history" }
-        '404': { description: Monster not found or owned by another account }
+        '200':
+          description: Monster details, including level, XP, pending stat points and upgrade history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Monster' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Monster not found or owned by another account (code monster.not_found)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /api/monsters/{monsterId}/stat-points:
     post:
       summary: Spend one pending stat point on a monster
@@ -57,31 +80,141 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/SpendStatPointRequest' }
       responses:
-        '200': { description: "The updated monster (stats, remaining pending points and upgrade history)" }
-        '400': { description: Missing or unknown stat }
-        '404': { description: Monster not found or owned by another account }
-        '409': { description: "The monster has no pending stat points (code monster.no_stat_points)" }
+        '200':
+          description: The updated monster (stats, remaining pending points and upgrade history)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Monster' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Monster not found or owned by another account (code monster.not_found)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: The monster has no pending stat points (code monster.no_stat_points)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /api/monsters/team:
     get:
       summary: Get the current team
       responses:
-        '200': { description: Current team }
+        '200':
+          description: Current team in battle order (empty when not set yet)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Team' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     put:
-      summary: Save the current team
+      summary: Replace the current team
+      description: >
+        Replaces the whole ordered team. Adding, removing, replacing and reordering monsters all go through
+        this call. A team has 1 to 3 monsters; a monster may appear only once and must belong to the account.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema: { $ref: '#/components/schemas/SaveTeamRequest' }
       responses:
-        '200': { description: Team saved }
+        '200':
+          description: Team saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Team' }
+        '400':
+          description: The team is empty, has more than 3 monsters, or has an empty slot (code common.validation_failed)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422':
+          description: Duplicate monster (team.duplicate_monster) or a monster of another account (team.monster_not_owned)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  responses:
+    Unauthorized:
+      description: Missing, invalid or expired token
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    BadRequest:
+      description: Malformed id or invalid request body
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details with a stable machine-readable code
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string, example: monster.not_found }
+    NamedEffect:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+    Stats:
+      type: object
+      properties:
+        strength: { type: integer }
+        hp: { type: integer }
+        accuracy: { type: integer }
+        agility: { type: integer }
+    StatUpgrade:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        stat: { type: string, enum: [strength, hp, accuracy, agility] }
+        newValue: { type: integer }
+        levelAtUpgrade: { type: integer }
+        at: { type: string, format: date-time }
+    Monster:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        monsterClass: { type: string }
+        avatarVariant: { type: integer }
+        obtainedAt: { type: string, format: date-time }
+        talent: { type: integer, minimum: 80, maximum: 120 }
+        skill: { $ref: '#/components/schemas/NamedEffect' }
+        trait: { $ref: '#/components/schemas/NamedEffect' }
+        level: { type: integer }
+        xp: { type: integer }
+        xpToNext: { type: integer, nullable: true, description: Null at the maximum level }
+        pendingPoints: { type: integer }
+        stats: { $ref: '#/components/schemas/Stats' }
+        upgrades:
+          type: array
+          items: { $ref: '#/components/schemas/StatUpgrade' }
+    Team:
+      type: object
+      properties:
+        monsterIds:
+          type: array
+          items: { type: string, format: uuid }
+    SaveTeamRequest:
+      type: object
+      required: [monsterIds]
+      properties:
+        monsterIds:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: { type: string, format: uuid }
     SpendStatPointRequest:
       type: object
       required: [stat]

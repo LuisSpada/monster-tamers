@@ -145,7 +145,15 @@ export function BattlePreparationPage() {
                   {unspent.length > 0 && (
                     <p className="mt-3 flex items-start gap-2 text-sm text-gold">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                      {unspent.map((m) => m.name).join(", ")} still {unspent.length === 1 ? "has" : "have"} unspent stat points. Spend them before the battle to be stronger.
+                      <span>
+                        {unspent.map((m, i) => (
+                          <span key={m.id}>
+                            {i > 0 && ", "}
+                            <Link to={paths.monster(m.id)} className="font-medium underline">{m.name}</Link>
+                          </span>
+                        ))}{" "}
+                        still {unspent.length === 1 ? "has" : "have"} unspent stat points. Spend them before the battle to be stronger.
+                      </span>
                     </p>
                   )}
                 </Panel>

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { MonsterDetailPage } from "../pages/MonsterDetailPage";
-import { renderPage } from "./gameTestUtils";
+import { ApiError } from "../api/errors";
+import { createTestServices, renderPage } from "./gameTestUtils";
 
 const render = (id: string) => renderPage(<MonsterDetailPage />, { route: `/collection/${id}`, path: "/collection/:monsterId" });
 
@@ -37,9 +38,19 @@ describe("MonsterDetailPage", () => {
     expect(screen.getAllByText(/Max level/).length).toBeGreaterThan(0);
   });
 
-  it("shows an error for an unknown monster", async () => {
+  it("shows a not-found state for an unknown monster", async () => {
     render("does-not-exist");
+    expect(await screen.findByText("Monster not found")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to your collection" }).getAttribute("href")).toBe("/collection");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows an error with a retry button for other failures", async () => {
+    const base = createTestServices();
+    const services = createTestServices({}, { monsters: { ...base.monsters, getMonster: () => Promise.reject(new ApiError(500, "X", "Server exploded")) } });
+    renderPage(<MonsterDetailPage />, { route: "/collection/m1", path: "/collection/:monsterId", services });
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByText("This monster could not be found.")).toBeTruthy();
+    expect(screen.getByText("Server exploded")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });
