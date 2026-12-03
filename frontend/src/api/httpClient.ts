@@ -1,6 +1,7 @@
 import {
   clearAccessToken,
   getAccessToken,
+  setAccessToken,
 } from "./authSession";
 import {
   ApiError,
@@ -11,6 +12,55 @@ export interface HttpClient {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
   put<T>(path: string, body?: unknown): Promise<T>;
+}
+
+let activeRefresh: Promise<string | null> | null = null;
+
+export function refreshAccessToken(
+  baseUrl: string,
+): Promise<string | null> {
+  if (activeRefresh) {
+    return activeRefresh;
+  }
+
+  activeRefresh = (async () => {
+    try {
+      const response = await fetch(
+        `${baseUrl}/api/auth/refresh`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+          },
+        },
+      );
+
+      if (!response.ok) {
+        clearAccessToken();
+        return null;
+      }
+
+      const data = (await response.json()) as {
+        accessToken?: string;
+      };
+
+      if (!data.accessToken) {
+        clearAccessToken();
+        return null;
+      }
+
+      setAccessToken(data.accessToken);
+      return data.accessToken;
+    } catch {
+      clearAccessToken();
+      return null;
+    } finally {
+      activeRefresh = null;
+    }
+  })();
+
+  return activeRefresh;
 }
 
 function authHeaders(): Record<string, string> {
@@ -62,6 +112,7 @@ export function createHttpClient(
     method: string,
     path: string,
     body?: unknown,
+    hasRetried = false,
   ): Promise<T> {
     let response: Response;
 
@@ -93,6 +144,19 @@ export function createHttpClient(
       );
     }
 
+    if (
+      response.status === 401 &&
+      includeAuthentication &&
+      !hasRetried
+    ) {
+      const refreshedToken =
+        await refreshAccessToken(baseUrl);
+
+      if (refreshedToken) {
+        return request<T>(method, path, body, true);
+      }
+    }
+
     if (!response.ok) {
       return handleFailedResponse(response);
     }
@@ -114,8 +178,7 @@ export async function apiRequest<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const baseUrl = String(
-    import.meta.env.VITE_API_BASE_URL ??
-      "https://localhost:8080/api",
+    import.meta.env.VITE_API_BASE_URL ?? "/api",
   );
 
   let response: Response;
