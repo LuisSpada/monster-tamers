@@ -10,8 +10,20 @@ export interface LoginNavigationState {
 }
 
 export function ProtectedRoute() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isInitializing } =
+    useAuth();
   const location = useLocation();
+
+  if (isInitializing) {
+    return (
+      <div
+        role="status"
+        className="grid min-h-full place-items-center text-sm text-muted"
+      >
+        Restoring session...
+      </div>
+    );
+  }
 
   if (isAuthenticated) {
     return <Outlet />;
