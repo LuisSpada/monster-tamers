@@ -105,19 +105,24 @@ afterEach(() => {
 
 describe("AuthPage", () => {
   it("logs in, stores the token and redirects home", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          accessToken: "signed-access-token",
-        }),
-        {
-          status: 200,
-          headers: {
-            "Content-Type": "application/json",
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url === "/api/auth/refresh") {
+        return Promise.resolve(new Response(null, { status: 401 }));
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            accessToken: "signed-access-token",
+          }),
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json",
+            },
           },
-        },
-      ),
-    );
+        ),
+      );
+    });
 
     vi.stubGlobal("fetch", fetchMock);
 
@@ -126,8 +131,8 @@ describe("AuthPage", () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
-        "https://localhost:8080/api/auth/login",
-        expect.objectContaining({
+        "/api/auth/login",
+      expect.objectContaining({
           method: "POST",
           credentials: "include",
           headers: expect.objectContaining({
@@ -158,19 +163,24 @@ describe("AuthPage", () => {
   it("returns to the requested route after login", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            accessToken: "signed-access-token",
-          }),
-          {
-            status: 200,
-            headers: {
-              "Content-Type": "application/json",
+      vi.fn().mockImplementation((url: string) => {
+        if (url === "/api/auth/refresh") {
+          return Promise.resolve(new Response(null, { status: 401 }));
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              accessToken: "signed-access-token",
+            }),
+            {
+              status: 200,
+              headers: {
+                "Content-Type": "application/json",
+              },
             },
-          },
-        ),
-      ),
+          ),
+        );
+      }),
     );
 
     renderLogin(
