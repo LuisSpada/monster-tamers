@@ -122,6 +122,36 @@ class RefreshTokenServiceTest {
         assertRefreshTokenInvalid(catchThrowable(() -> service.refresh(null)));
     }
 
+    @Test
+    void revoke_activeToken_marksRevoked() {
+        String rawToken = "active-raw-token";
+        RefreshToken active = token(crypto.sha256Hex(rawToken), NOW.plusSeconds(60), null);
+        when(refreshTokenRepository.findByTokenHash(active.getTokenHash()))
+                .thenReturn(Optional.of(active));
+
+        service.revoke(rawToken);
+
+        assertThat(active.getRevokedAt()).isEqualTo(NOW);
+        verify(refreshTokenRepository).save(active);
+    }
+
+    @Test
+    void revoke_unknownAlreadyRevokedOrBlank_isNoOp() {
+        String alreadyRevokedRaw = "already-revoked";
+        RefreshToken revoked = token(crypto.sha256Hex(alreadyRevokedRaw), NOW.plusSeconds(60), NOW.minusSeconds(30));
+        when(refreshTokenRepository.findByTokenHash(revoked.getTokenHash()))
+                .thenReturn(Optional.of(revoked));
+        when(refreshTokenRepository.findByTokenHash(crypto.sha256Hex("unknown")))
+                .thenReturn(Optional.empty());
+
+        service.revoke(alreadyRevokedRaw);
+        service.revoke("unknown");
+        service.revoke("   ");
+        service.revoke(null);
+
+        verify(refreshTokenRepository, never()).save(any());
+    }
+
     private static RefreshToken token(String hash, Instant expiresAt, Instant revokedAt) {
         RefreshToken token = new RefreshToken();
         token.setId(UUID.randomUUID());

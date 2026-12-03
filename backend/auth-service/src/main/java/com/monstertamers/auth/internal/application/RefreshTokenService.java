@@ -61,4 +61,18 @@ public class RefreshTokenService {
         String newRefreshToken = issue(existing.getAccountId());
         return new AuthTokens(newAccessToken, newRefreshToken);
     }
+
+    @Transactional
+    public void revoke(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            return;
+        }
+        String tokenHash = refreshTokenCrypto.sha256Hex(rawToken);
+        refreshTokenRepository.findByTokenHash(tokenHash)
+                .filter(token -> !token.isRevoked())
+                .ifPresent(token -> {
+                    token.setRevokedAt(clock.instant());
+                    refreshTokenRepository.save(token);
+                });
+    }
 }

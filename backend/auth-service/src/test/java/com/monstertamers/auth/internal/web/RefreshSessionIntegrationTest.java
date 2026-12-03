@@ -141,6 +141,40 @@ class RefreshSessionIntegrationTest {
                 .contains("Max-Age=0");
     }
 
+    @Test
+    void logout_revokesTokenClearsCookieAndBlocksSubsequentRefresh() throws Exception {
+        String refreshToken = extractCookieValue(loginAndGetSetCookie());
+
+        MvcResult logoutResult = mockMvc.perform(post("/api/auth/logout")
+                        .cookie(new Cookie("refresh_token", refreshToken)))
+                .andExpect(status().isNoContent())
+                .andReturn();
+
+        assertThat(logoutResult.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+                .contains("Max-Age=0");
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .cookie(new Cookie("refresh_token", refreshToken)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("auth.refresh_token_invalid"));
+    }
+
+    @Test
+    void logout_missingOrUnknownCookie_returns204AndClearsCookie() throws Exception {
+        MvcResult missingResult = mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isNoContent())
+                .andReturn();
+        assertThat(missingResult.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+                .contains("Max-Age=0");
+
+        MvcResult unknownResult = mockMvc.perform(post("/api/auth/logout")
+                        .cookie(new Cookie("refresh_token", "does-not-exist")))
+                .andExpect(status().isNoContent())
+                .andReturn();
+        assertThat(unknownResult.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+                .contains("Max-Age=0");
+    }
+
     private String loginAndGetSetCookie() throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
