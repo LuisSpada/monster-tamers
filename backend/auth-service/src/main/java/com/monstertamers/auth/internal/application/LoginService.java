@@ -4,7 +4,6 @@ import com.monstertamers.auth.internal.domain.Account;
 import com.monstertamers.auth.internal.error.AuthErrorCode;
 import com.monstertamers.auth.internal.persistence.AccountRepository;
 import com.monstertamers.auth.internal.web.dto.request.LoginRequest;
-import com.monstertamers.auth.internal.web.dto.response.LoginResponse;
 import com.monstertamers.web.error.ApiException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -17,8 +16,9 @@ public class LoginService {
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
     private final AccessTokenIssuer accessTokenIssuer;
+    private final RefreshTokenService refreshTokenService;
 
-    public LoginResponse login(LoginRequest request) {
+    public AuthTokens login(LoginRequest request) {
         Account account = accountRepository.findByEmail(request.email())
                 .orElseThrow(() -> new ApiException(AuthErrorCode.INVALID_CREDENTIALS));
 
@@ -26,6 +26,8 @@ public class LoginService {
             throw new ApiException(AuthErrorCode.INVALID_CREDENTIALS);
         }
 
-        return new LoginResponse(accessTokenIssuer.issue(account.getId()));
+        String accessToken = accessTokenIssuer.issue(account.getId());
+        String refreshToken = refreshTokenService.issue(account.getId());
+        return new AuthTokens(accessToken, refreshToken);
     }
 }

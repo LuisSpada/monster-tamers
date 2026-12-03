@@ -7,7 +7,6 @@ import static org.mockito.Mockito.when;
 import com.monstertamers.auth.internal.domain.Account;
 import com.monstertamers.auth.internal.persistence.AccountRepository;
 import com.monstertamers.auth.internal.web.dto.request.LoginRequest;
-import com.monstertamers.auth.internal.web.dto.response.LoginResponse;
 import com.monstertamers.web.error.ApiException;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +24,7 @@ class LoginServiceTest {
     private static final String EMAIL = "tamer@example.com";
     private static final String PASSWORD_HASH = "password-hash";
     private static final String ACCESS_TOKEN = "access-token";
+    private static final String REFRESH_TOKEN = "refresh-token";
     private static final LoginRequest REQUEST = new LoginRequest(EMAIL, "secret123");
 
     @Mock
@@ -35,6 +35,9 @@ class LoginServiceTest {
 
     @Mock
     private AccessTokenIssuer accessTokenIssuer;
+
+    @Mock
+    private RefreshTokenService refreshTokenService;
 
     @InjectMocks
     private LoginService loginService;
@@ -67,17 +70,19 @@ class LoginServiceTest {
     }
 
     @Test
-    void validCredentials_issueAccessToken() {
+    void validCredentials_issueAccessAndRefreshTokens() {
         // given
         givenAccountExists();
         givenPasswordMatches(true);
         when(accessTokenIssuer.issue(account.getId())).thenReturn(ACCESS_TOKEN);
+        when(refreshTokenService.issue(account.getId())).thenReturn(REFRESH_TOKEN);
 
         // when
-        LoginResponse response = loginService.login(REQUEST);
+        AuthTokens tokens = loginService.login(REQUEST);
 
         // then
-        assertThat(response.accessToken()).isEqualTo(ACCESS_TOKEN);
+        assertThat(tokens.accessToken()).isEqualTo(ACCESS_TOKEN);
+        assertThat(tokens.refreshToken()).isEqualTo(REFRESH_TOKEN);
     }
 
     private static Account account() {
