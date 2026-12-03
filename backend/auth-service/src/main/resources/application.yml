@@ -19,6 +19,14 @@ app:
   jwt:
     secret: ${JWT_SECRET:}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
+  
+  refresh-token:
+    ttl: ${REFRESH_TOKEN_TTL:30d}
+    cookie:
+      name: ${REFRESH_TOKEN_COOKIE_NAME:refresh_token}
+      path: ${REFRESH_TOKEN_COOKIE_PATH:/api/auth}
+      secure: ${REFRESH_TOKEN_COOKIE_SECURE:true}
+      same-site: ${REFRESH_TOKEN_COOKIE_SAME_SITE:Strict}
 
   player:
     base-url: ${PLAYER_BASE_URL:https://localhost:8082}

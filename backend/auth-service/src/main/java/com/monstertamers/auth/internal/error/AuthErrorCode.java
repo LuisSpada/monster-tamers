@@ -31,6 +31,11 @@ public enum AuthErrorCode implements ErrorCode {
             "auth.confirmation_attempts_exceeded",
             HttpStatus.TOO_MANY_REQUESTS,
             "Too many confirmation attempts"
+    ),
+    REFRESH_TOKEN_INVALID(
+            "auth.refresh_token_invalid",
+            HttpStatus.UNAUTHORIZED,
+            "Refresh token is invalid"
     );
 
     private final String code;
