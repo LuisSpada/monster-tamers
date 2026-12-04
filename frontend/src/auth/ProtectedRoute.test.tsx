@@ -15,9 +15,11 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 import {
   clearAccessToken,
+  getAccessToken,
   setAccessToken,
 } from "@/api/authSession";
 import { AuthProvider } from "./AuthProvider";
@@ -73,32 +75,67 @@ function renderProtectedRoute(
 
 beforeEach(() => {
   sessionStorage.clear();
+  vi.restoreAllMocks();
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   clearAccessToken();
   cleanup();
 });
 
 describe("ProtectedRoute", () => {
-  it("redirects unauthenticated users to login", () => {
+  it("redirects unauthenticated users to login after startup refresh fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 401 })),
+    );
+
     renderProtectedRoute();
 
     expect(
-      screen.getByTestId("location"),
+      await screen.findByTestId("location"),
     ).toHaveTextContent("/login");
   });
 
-  it("preserves the complete requested route", () => {
+  it("preserves the complete requested route", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 401 })),
+    );
+
     renderProtectedRoute(
       "/collection?class=Fighter#owned",
     );
 
     expect(
-      screen.getByTestId("return-to"),
+      await screen.findByTestId("return-to"),
     ).toHaveTextContent(
       "/collection?class=Fighter#owned",
     );
+  });
+
+  it("restores a session on startup when refresh succeeds", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ accessToken: "restored-session-token" }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      ),
+    );
+
+    renderProtectedRoute();
+
+    expect(
+      await screen.findByText("Protected collection"),
+    ).toBeInTheDocument();
+    expect(getAccessToken()).toBe("restored-session-token");
+    expect(sessionStorage.length).toBe(0);
   });
 
   it("renders protected content with an existing token", () => {

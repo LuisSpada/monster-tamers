@@ -103,9 +103,9 @@ export default function Layout() {
 
   const sidebarOpen = isDesktop ? !open : open;
 
-    function handleLogout() {
-    logout();
+  async function handleLogout() {
     setOpen(false);
+    await logout();
     navigate("/login", {
       replace: true,
     });

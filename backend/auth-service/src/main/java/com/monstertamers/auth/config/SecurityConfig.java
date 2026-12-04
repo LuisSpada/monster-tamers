@@ -24,6 +24,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers(WebConstants.BASE_PATH + "/registrations/**").permitAll()
                         .requestMatchers(WebConstants.BASE_PATH + "/login").permitAll()
+                        .requestMatchers(WebConstants.BASE_PATH + "/refresh", WebConstants.BASE_PATH + "/logout").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions

@@ -5,19 +5,45 @@ info:
 servers:
   - url: https://localhost:8080
 paths:
-  /api/login:
+  /api/auth/login:
     post:
-      summary: Log in
+      summary: Log in with email and password, returning an access token and setting an HttpOnly refresh cookie
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/JsonObject'
+              $ref: '#/components/schemas/LoginRequest'
       responses:
-        '200': { description: Login succeeded }
-        '401': { description: Invalid credentials }
-  /api/registrations:
+        '200':
+          description: Login succeeded (sets HttpOnly, Secure, SameSite=Strict refresh_token cookie)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401': { description: Invalid credentials (auth.invalid_credentials) }
+        '429': { description: Too many failed login attempts (auth.too_many_login_attempts) }
+  /api/auth/refresh:
+    post:
+      summary: Rotate the HttpOnly refresh cookie and issue a new access token
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: Session refreshed (rotates refresh_token cookie)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401': { description: Missing, expired, unknown, or revoked refresh token (auth.refresh_token_invalid) }
+  /api/auth/logout:
+    post:
+      summary: Revoke the current refresh session and clear the refresh cookie
+      security:
+        - refreshCookie: []
+      responses:
+        '204': { description: Logged out (always idempotent; clears refresh_token cookie) }
+  /api/auth/registrations:
     post:
       summary: Start registration
       requestBody:
@@ -28,7 +54,7 @@ paths:
               $ref: '#/components/schemas/JsonObject'
       responses:
         '201': { description: Registration created }
-  /api/registrations/{registrationId}/confirmation:
+  /api/auth/registrations/{registrationId}/confirmation:
     post:
       summary: Confirm registration
       parameters:
@@ -36,6 +62,11 @@ paths:
       responses:
         '200': { description: Registration confirmed }
 components:
+  securitySchemes:
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
   parameters:
     RegistrationId:
       name: registrationId
@@ -43,6 +74,17 @@ components:
       required: true
       schema: { type: string }
   schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    LoginResponse:
+      type: object
+      required: [accessToken]
+      properties:
+        accessToken: { type: string }
     JsonObject:
       type: object
       additionalProperties: true

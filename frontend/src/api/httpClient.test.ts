@@ -205,4 +205,115 @@ describe("createHttpClient", () => {
 
     expect(getAccessToken()).toBeNull();
   });
+  
+it("refreshes once and retries a 401 request with the new token", async () => {
+    setAccessToken("expired-access-token");
+
+    let monsterAttempts = 0;
+    const fetchMock = vi.fn().mockImplementation(
+      (url: string) => {
+        if (url === "http://localhost:8080/api/auth/refresh") {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ accessToken: "fresh-access-token" }),
+              {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+              },
+            ),
+          );
+        }
+
+        monsterAttempts += 1;
+        if (monsterAttempts === 1) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ status: 401, code: "common.unauthorized" }),
+              {
+                status: 401,
+                headers: { "Content-Type": "application/problem+json" },
+              },
+            ),
+          );
+        }
+
+        return Promise.resolve(
+          new Response(JSON.stringify([{ id: "m1" }]), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      },
+    );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = createHttpClient("http://localhost:8080");
+    const result = await client.get<Array<{ id: string }>>("/api/monsters");
+
+    expect(result).toEqual([{ id: "m1" }]);
+    expect(getAccessToken()).toBe("fresh-access-token");
+    expect(sessionStorage.length).toBe(0);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "http://localhost:8080/api/monsters",
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: "Bearer fresh-access-token",
+        }),
+      }),
+    );
+  });
+
+  it("deduplicates concurrent 401 refreshes into one refresh request", async () => {
+    setAccessToken("expired-access-token");
+
+    let refreshCalls = 0;
+    const seenPaths = new Set<string>();
+
+    const fetchMock = vi.fn().mockImplementation(
+      (url: string) => {
+        if (url === "http://localhost:8080/api/auth/refresh") {
+          refreshCalls += 1;
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ accessToken: "shared-fresh-token" }),
+              {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+              },
+            ),
+          );
+        }
+
+        if (!seenPaths.has(url)) {
+          seenPaths.add(url);
+          return Promise.resolve(
+            new Response(JSON.stringify({ status: 401 }), {
+              status: 401,
+              headers: { "Content-Type": "application/problem+json" },
+            }),
+          );
+        }
+
+        return Promise.resolve(
+          new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      },
+    );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = createHttpClient("http://localhost:8080");
+    const [first, second] = await Promise.all([
+      client.get<{ ok: boolean }>("/api/monsters"),
+      client.get<{ ok: boolean }>("/api/encounters"),
+    ]);
+
+    expect(first).toEqual({ ok: true });
+    expect(second).toEqual({ ok: true });
+    expect(refreshCalls).toBe(1);
+  });
 });

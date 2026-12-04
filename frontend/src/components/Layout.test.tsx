@@ -17,6 +17,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 import {
   getAccessToken,
@@ -65,13 +66,20 @@ function renderLayout() {
   );
 }
 
+let fetchMock: ReturnType<typeof vi.fn>;
+
 beforeEach(() => {
   sessionStorage.clear();
   setAccessToken("test-access-token");
+  fetchMock = vi.fn().mockResolvedValue(
+    new Response(null, { status: 204 }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
 });
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   sessionStorage.clear();
 });
 
@@ -145,6 +153,14 @@ describe("Layout", () => {
       }),
     );
 
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/logout",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+      }),
+    );
+
     await waitFor(() => {
       expect(getAccessToken()).toBeNull();
     });
@@ -166,6 +182,14 @@ describe("Layout", () => {
     fireEvent.click(
       screen.getByRole("menuitem", {
         name: "Log out",
+      }),
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/logout",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
       }),
     );
 

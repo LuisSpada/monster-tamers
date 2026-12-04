@@ -21,8 +21,7 @@ export const apiConfig = {
   mode: readMode(import.meta.env.VITE_API_MODE),
 
   gatewayBaseUrl: String(
-    import.meta.env.VITE_GATEWAY_BASE_URL ??
-      "https://localhost:8080",
+    import.meta.env.VITE_GATEWAY_BASE_URL ?? "",
   ),
 
   mockLatencyMs: Number(

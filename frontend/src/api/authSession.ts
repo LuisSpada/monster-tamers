@@ -1,5 +1,4 @@
-const ACCESS_TOKEN_KEY =
-  "monster-tamers.access-token";
+let currentAccessToken: string | null = null;
 
 export const AUTH_SESSION_CHANGED_EVENT =
   "monster-tamers-auth-changed";
@@ -11,21 +10,17 @@ function notifyAuthSessionChanged(): void {
 }
 
 export function getAccessToken(): string | null {
-  return sessionStorage.getItem(ACCESS_TOKEN_KEY);
+  return currentAccessToken;
 }
 
 export function setAccessToken(
   accessToken: string,
 ): void {
-  sessionStorage.setItem(
-    ACCESS_TOKEN_KEY,
-    accessToken,
-  );
-
+  currentAccessToken = accessToken;
   notifyAuthSessionChanged();
 }
 
 export function clearAccessToken(): void {
-  sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+  currentAccessToken = null;
   notifyAuthSessionChanged();
 }

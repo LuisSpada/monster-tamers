@@ -2,8 +2,9 @@ import { createContext } from "react";
 
 export interface AuthContextValue {
   isAuthenticated: boolean;
+  isInitializing: boolean;
   signIn(accessToken: string): void;
-  logout(): void;
+  logout(): Promise<void>;
 }
 
 export const AuthContext =

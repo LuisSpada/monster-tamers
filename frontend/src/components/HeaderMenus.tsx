@@ -205,9 +205,9 @@ export function UserMenu() {
   const item =
     "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-inset";
 
-  function handleLogout() {
+  async function handleLogout() {
     setOpen(false);
-    logout();
+    await logout();
     navigate("/login", {
       replace: true,
     });

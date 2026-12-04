@@ -1,5 +1,8 @@
 import { apiConfig } from "./config";
-import { createHttpClient } from "./httpClient";
+import {
+  createHttpClient,
+  refreshAccessToken,
+} from "./httpClient";
 
 export interface LoginRequest {
   email: string;
@@ -67,4 +70,12 @@ export function confirmRegistration(
     )}/confirmation`,
     request,
   );
+}
+
+export function refreshSession(): Promise<string | null> {
+  return refreshAccessToken(apiConfig.gatewayBaseUrl);
+}
+
+export function logoutSession(): Promise<void> {
+  return authClient.post<void>("/api/auth/logout");
 }

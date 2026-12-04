@@ -144,7 +144,7 @@ describe("RegistrationPage", () => {
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://localhost:8080/api/auth/registrations",
+      "/api/auth/registrations",
       expect.objectContaining({
         method: "POST",
         credentials: "include",
