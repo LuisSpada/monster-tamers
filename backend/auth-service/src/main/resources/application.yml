@@ -28,6 +28,11 @@ app:
       secure: ${REFRESH_TOKEN_COOKIE_SECURE:true}
       same-site: ${REFRESH_TOKEN_COOKIE_SAME_SITE:Strict}
 
+  login-attempts:
+    max-attempts: ${LOGIN_ATTEMPTS_MAX:5}
+    refill-duration: ${LOGIN_ATTEMPTS_REFILL_DURATION:15m}
+    max-buckets: ${LOGIN_ATTEMPTS_MAX_BUCKETS:10000}
+
   player:
     base-url: ${PLAYER_BASE_URL:https://localhost:8082}
     connect-timeout: ${PLAYER_CONNECT_TIMEOUT:2s}

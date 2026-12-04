@@ -24,6 +24,11 @@ app:
       secure: true
       same-site: Strict
 
+  login-attempts:
+    max-attempts: 5
+    refill-duration: 15m
+    max-buckets: 10000
+
   player:
     base-url: http://localhost:8082
     connect-timeout: 2s

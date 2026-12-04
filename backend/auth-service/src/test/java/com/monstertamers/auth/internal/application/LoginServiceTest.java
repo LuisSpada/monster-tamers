@@ -2,9 +2,14 @@ package com.monstertamers.auth.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.monstertamers.auth.internal.domain.Account;
+import com.monstertamers.auth.internal.error.AuthErrorCode;
 import com.monstertamers.auth.internal.persistence.AccountRepository;
 import com.monstertamers.auth.internal.web.dto.request.LoginRequest;
 import com.monstertamers.web.error.ApiException;
@@ -39,13 +44,16 @@ class LoginServiceTest {
     @Mock
     private RefreshTokenService refreshTokenService;
 
+    @Mock
+    private LoginAttemptLimiter loginAttemptLimiter;
+
     @InjectMocks
     private LoginService loginService;
 
     private final Account account = account();
 
     @Test
-    void unknownEmail_rejected() {
+    void unknownEmail_rejectedAndRecorded() {
         // given
         when(accountRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
 
@@ -54,10 +62,11 @@ class LoginServiceTest {
 
         // then
         assertInvalidCredentials(thrown);
+        verify(loginAttemptLimiter).recordFailure(EMAIL);
     }
 
     @Test
-    void wrongPassword_rejected() {
+    void wrongPassword_rejectedAndRecorded() {
         // given
         givenAccountExists();
         givenPasswordMatches(false);
@@ -67,6 +76,24 @@ class LoginServiceTest {
 
         // then
         assertInvalidCredentials(thrown);
+        verify(loginAttemptLimiter).recordFailure(EMAIL);
+    }
+
+    @Test
+    void blockedEmail_rejectedWith429BeforeCheckingCredentials() {
+        // given
+        doThrow(new ApiException(AuthErrorCode.TOO_MANY_LOGIN_ATTEMPTS))
+                .when(loginAttemptLimiter).checkNotBlocked(EMAIL);
+
+        // when
+        Throwable thrown = catchThrowable(() -> loginService.login(REQUEST));
+
+        // then
+        assertThat(thrown).isInstanceOfSatisfying(ApiException.class, ex -> {
+            assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+            assertThat(ex.getBody().getProperties()).containsEntry("code", "auth.too_many_login_attempts");
+        });
+        verifyNoInteractions(accountRepository, passwordEncoder, accessTokenIssuer, refreshTokenService);
     }
 
     @Test
@@ -83,6 +110,7 @@ class LoginServiceTest {
         // then
         assertThat(tokens.accessToken()).isEqualTo(ACCESS_TOKEN);
         assertThat(tokens.refreshToken()).isEqualTo(REFRESH_TOKEN);
+        verify(loginAttemptLimiter, never()).recordFailure(EMAIL);
     }
 
     private static Account account() {

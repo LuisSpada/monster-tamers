@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.monstertamers.auth.internal.application.LoginAttemptLimiter;
 import com.monstertamers.auth.internal.domain.Account;
 import com.monstertamers.auth.internal.persistence.AccountRepository;
 import com.monstertamers.auth.internal.persistence.RefreshTokenRepository;
@@ -56,10 +57,14 @@ class RefreshSessionIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private LoginAttemptLimiter loginAttemptLimiter;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
+        loginAttemptLimiter.clear();
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(springSecurity())
                 .build();
@@ -173,6 +178,49 @@ class RefreshSessionIntegrationTest {
                 .andReturn();
         assertThat(unknownResult.getResponse().getHeader(HttpHeaders.SET_COOKIE))
                 .contains("Max-Age=0");
+    }
+
+        @Test
+    void login_fiveFailedAttemptsBlockEvenCorrectPasswordWith429() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    { "email": "%s", "password": "WrongPassword!" }
+                                    """.formatted(EMAIL)))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("auth.invalid_credentials"));
+        }
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "email": "%s", "password": "%s" }
+                                """.formatted(EMAIL, PASSWORD)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("auth.too_many_login_attempts"));
+    }
+
+    @Test
+    void login_unknownEmailIsCountedSameWayAndReturns429() throws Exception {
+        String unknownEmail = "nobody@example.com";
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    { "email": "%s", "password": "WrongPassword!" }
+                                    """.formatted(unknownEmail)))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("auth.invalid_credentials"));
+        }
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "email": "%s", "password": "WrongPassword!" }
+                                """.formatted(unknownEmail)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("auth.too_many_login_attempts"));
     }
 
     private String loginAndGetSetCookie() throws Exception {
