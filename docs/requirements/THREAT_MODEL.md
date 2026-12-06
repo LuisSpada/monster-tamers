@@ -2,14 +2,11 @@
 
 ## Assumptions checked against the current system
 
-- Frontend runs in a browser and talks only to the API Gateway.
+- Frontend runs in a browser and talks only to the API Gateway (via Nginx `/api/` proxy in Docker and Vite `/api` proxy in local dev so `SameSite=Strict` cookies remain same-origin).
 - Gateway Service is the single public backend entry point.
 - All backend service-to-service communication uses HTTPS/TLS with the trust stores configured in `compose.yaml`.
-- Auth Service owns registration, confirmation and login.
+- Auth Service owns registration, confirmation, login (with per-email Bucket4j rate limiting), refresh-token rotation/replay protection, and logout revocation.
 - Each business service owns its own database.
-- Auth Service calls Player Service.
-- Player Service calls Monster Service and Encounter Service.
-- Encounter Service calls Monster Service and Simulator Service.
 
 ## Data Flow Diagram (DFD)
 
@@ -120,6 +117,12 @@ flowchart LR
     Frontend -->|"6 POST /api/auth/registrations/{registrationId}/confirmation"| Gateway
     Gateway -->|"7 POST /api/auth/registrations/{registrationId}/confirmation"| Auth
 
+    Frontend -->|"7a POST /api/auth/refresh + HttpOnly cookie"| Gateway
+    Gateway -->|"7b POST /api/auth/refresh + HttpOnly cookie"| Auth
+
+    Frontend -->|"7c POST /api/auth/logout + HttpOnly cookie"| Gateway
+    Gateway -->|"7d POST /api/auth/logout + HttpOnly cookie"| Auth    
+
     Frontend -->|"8 GET /api/monsters + JWT"| Gateway
     Gateway -->|"9 GET /api/monsters + JWT"| Monster
 
@@ -189,11 +192,15 @@ private service network and configured TLS trust.
 |---|---|---|---|---|---|
 | 1 | User | Frontend | HTTPS | — | Load and use UI |
 | 2 | Frontend | Gateway Service | HTTPS | `POST /api/auth/login` | Submit user login credentials |
-| 3 | Gateway Service | Auth Service | HTTPS/TLS | `POST /api/auth/login` | Authenticate user and issue JWT |
+| 3 | Gateway Service | Auth Service | HTTPS/TLS | `POST /api/auth/login` | Authenticate user (with rate limiting), issue JWT and set `HttpOnly` refresh cookie |
 | 4 | Frontend | Gateway Service | HTTPS | `POST /api/auth/registrations` | Submit new user registration |
 | 5 | Gateway Service | Auth Service | HTTPS/TLS | `POST /api/auth/registrations` | Create pending user account |
 | 6 | Frontend | Gateway Service | HTTPS | `POST /api/auth/registrations/{registrationId}/confirmation` | Submit registration confirmation |
 | 7 | Gateway Service | Auth Service | HTTPS/TLS | `POST /api/auth/registrations/{registrationId}/confirmation` | Confirm and activate user account |
+| 7a | Frontend | Gateway Service | HTTPS + HttpOnly cookie | `POST /api/auth/refresh` | Renew expired/missing in-memory JWT on startup or `401` |
+| 7b | Gateway Service | Auth Service | HTTPS/TLS + HttpOnly cookie | `POST /api/auth/refresh` | Validate & rotate refresh token (revoke all on replay) and issue new JWT |
+| 7c | Frontend | Gateway Service | HTTPS + HttpOnly cookie | `POST /api/auth/logout` | Terminate persistent user session |
+| 7d | Gateway Service | Auth Service | HTTPS/TLS + HttpOnly cookie | `POST /api/auth/logout` | Revoke refresh token in DB and clear refresh cookie (`204`) |
 | 8 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/monsters` | Request player's monster collection |
 | 9 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `GET /api/monsters` | Retrieve player's monster collection |
 | 10 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/monsters/species` | Request all monster species in the game |
@@ -225,7 +232,7 @@ private service network and configured TLS trust.
 | 35 | Encounter Service | Simulator Service | HTTPS/TLS | `POST /internal/battles` | Execute battle simulation |
 | 35a | Player Service | Monster Service | HTTPS/TLS | `GET /internal/accounts/{accountId}/summary` | Collection size, team size and pending stat points for the player progress |
 | 35b | Player Service | Encounter Service | HTTPS/TLS | `GET /internal/accounts/{accountId}/progress-summary` | Cleared encounters, wins/losses and final-boss status for the player progress |
-| 36 | Auth Service | Auth PostgreSQL | JDBC | — | Read/write accounts and credentials |
+| 36 | Auth Service | Auth PostgreSQL | JDBC | — | Read/write accounts, credentials, and SHA-256 hashed refresh tokens |
 | 37 | Player Service | Player PostgreSQL | JDBC | — | Read/write player profile data |
 | 38 | Monster Service | Monster PostgreSQL | JDBC | — | Read/write monsters, species catalogue, and teams |
 | 39 | Encounter Service | Encounter PostgreSQL | JDBC | — | Read/write encounter progress and battle history |
@@ -238,6 +245,8 @@ private service network and configured TLS trust.
 | TB2 | Application Services ↔ Databases |
 | TB3 | Service-to-service communication over authenticated TLS channels |
 | TB4 | Source repository and CI/CD pipeline ↔ deployed runtime environment |
+| TB5 | AI coding agents / external LLM services ↔ developer workstation, source repository, and local secrets |
+
 
 ## Assets
 
@@ -259,6 +268,8 @@ private service network and configured TLS trust.
 | A14 | Environment-variable secrets |
 | A15 | Service availability and uptime |
 | A16 | Audit logs and security-relevant event records |
+| A17 | Refresh tokens (`HttpOnly` cookie) and stored SHA-256 refresh-token hashes |
+| A18 | Source code and local configuration exposed to AI coding agent context |
 
 ## Attack Surfaces
 
@@ -281,3 +292,6 @@ private service network and configured TLS trust.
 | S15 | GitHub Actions CI/CD workflows |
 | S16 | Third-party Maven and npm dependencies |
 | S17 | Container images and Docker build artifacts |
+| S18 | Cookie-authenticated session endpoints |
+| S19 | In-memory login rate-limiter bucket map |
+| S20 | AI-assisted coding workflow |

@@ -1,87 +1,76 @@
 # Backend
 
-The backend uses Java 21, Maven, Spring Boot and Docker Compose. It consists of independently deployable microservices that communicate over HTTPS.
+The backend uses Java 21, Maven, Spring Boot 4, and Docker Compose. It consists
+of independently deployable microservices that communicate over HTTPS.
 
 ## Prerequisites
 
 Local development requires:
 
 - Java 21
-- Docker Desktop
-- PowerShell
-- OpenSSL
-- Java `keytool`
+- Docker Desktop (also required for Testcontainers during `mvnw verify`)
 - Git
 
-Check the required certificate tools:
-
-```powershell
-openssl version
-keytool -version
-```
-
-On Windows, OpenSSL may be available through Git for Windows:
-
-```powershell
-$env:Path = "C:\Program Files\Git\usr\bin;$env:Path"
-
-Remove-Item Env:OPENSSL_CONF -ErrorAction SilentlyContinue
-Remove-Item Env:SSLEAY_CONF -ErrorAction SilentlyContinue
-
-openssl version
-```
+Host installations of OpenSSL, `keytool`, or PowerShell are **not** required to
+generate local TLS certificates because the `tls-init` container in
+`backend/compose.yaml` handles certificate generation inside Docker.
 
 ## Commands
 
 Run the complete backend verification:
 
+On macOS/Linux:
+```bash
+cd backend
+./mvnw clean verify
+```
+
+On Windows (PowerShell):
 ```powershell
 cd backend
 .\mvnw.cmd clean verify
 ```
 
-Run a service directly without Docker:
+Run a single service directly without Docker (example: Gateway):
 
-```powershell
+```bash
 cd backend
-.\mvnw.cmd -pl gateway-service -am spring-boot:run
+./mvnw -pl gateway-service -am spring-boot:run
 ```
 
-The default Maven and test configuration keeps server TLS disabled unless `SERVER_SSL_ENABLED` is explicitly enabled.
+The default Maven and test configuration keeps server TLS disabled unless
+`SERVER_SSL_ENABLED` is explicitly enabled. The Docker images and default
+Compose stack enable TLS and require valid local certificate material.
 
-The Docker images and default Compose stack enable TLS and require valid local certificate material.
-
-Each service exposes:
-
-```text
-/actuator/health
-```
+Each service exposes `/actuator/health` and `/actuator/info`.
 
 ## Service ports
 
-| Service | Port | Docker protocol |
-|---|---:|---|
-| Gateway Service | 8080 | HTTPS |
-| Auth Service | 8081 | HTTPS |
-| Player Service | 8082 | HTTPS |
-| Monster Service | 8083 | HTTPS |
-| Encounter Service | 8084 | HTTPS |
-| Simulator Service | 8085 | HTTPS |
+| Service | Port | Docker protocol | Host exposed |
+|---|---:|---|---|
+| Frontend (Nginx) | 80 → 3000 | HTTP (proxies `/api/` via HTTPS) | `http://localhost:3000` |
+| Gateway Service | 8080 | HTTPS | `https://localhost:8080` |
+| Auth Service | 8081 | HTTPS | No (private network) |
+| Player Service | 8082 | HTTPS | No (private network) |
+| Monster Service | 8083 | HTTPS | No (private network) |
+| Encounter Service | 8084 | HTTPS | No (private network) |
+| Simulator Service | 8085 | HTTPS | No (private network) |
 
-Only Gateway port `8080` is published to the host by the default Compose stack.
-
-Internal service ports are available only on the private Docker network.
+Only the frontend (`3000`) and Gateway (`8080`) are published to the host by
+`backend/compose.yaml`. Internal service ports and PostgreSQL containers are
+available only on the private `backend` Docker network.
 
 ## Local TLS
 
-The local Compose stack requires a private development certificate authority and one certificate for each application service.
+The local Compose stack requires a private development certificate authority
+and one certificate for each application service.
 
-The generation script creates:
+`tls-init` creates:
 
-- one local development CA
-- one PKCS#12 server keystore per service
-- one shared PKCS#12 truststore
-- one local TLS password file
+- one local development CA (`ca.crt` / `ca.key`)
+- one PKCS#12 server keystore per service (`<service>/server.p12`)
+- one shared PKCS#12 truststore (`truststore.p12`)
+- one local TLS password file (`tls-password.txt`)
 
 Generated material is written to:
 
@@ -89,162 +78,87 @@ Generated material is written to:
 infrastructure/runtime/tls/
 ```
 
-This directory is ignored by Git. Private keys, keystores, truststores and password files must never be committed.
+This directory is ignored by Git. Private keys, keystores, truststores, and
+password files must never be committed.
 
 ### Generate local certificates
 
 From the repository root:
 
-```powershell
-$env:Path = "C:\Program Files\Git\usr\bin;$env:Path"
-
-Remove-Item Env:OPENSSL_CONF -ErrorAction SilentlyContinue
-Remove-Item Env:SSLEAY_CONF -ErrorAction SilentlyContinue
-
-.\infrastructure\tls\generate-local-certificates.ps1
+```bash
+docker compose -f backend/compose.yaml run --rm tls-init
 ```
 
-Use a password with:
+`tls-init` generates the certificates on the first run and does nothing if they
+already exist. The default development TLS password can be overridden with the
+`TLS_PASSWORD` environment variable.
 
-- at least 12 characters
-- printable ASCII characters only
-- no spaces
-- no non-ASCII letters or symbols
+To regenerate existing certificate material, delete
+`infrastructure/runtime/tls/` and run the `tls-init` command again.
 
-To regenerate existing certificate material:
+### Trust the local CA
 
-```powershell
-.\infrastructure\tls\generate-local-certificates.ps1 -Force
-```
+If you access the HTTPS Gateway or Swagger UI directly from your browser or
+CLI (`https://localhost:8080`), install only the public CA certificate
+`infrastructure/runtime/tls/ca.crt` into your OS trust store. Never install,
+share, or commit `infrastructure/runtime/tls/ca.key`.
 
-Regeneration creates a new local CA. The new public CA certificate must therefore be installed again.
-
-### Trust the local CA on Windows
-
-Install only the public CA certificate:
-
-```powershell
-Import-Certificate `
-  -FilePath infrastructure\runtime\tls\ca.crt `
-  -CertStoreLocation Cert:\CurrentUser\Root
-```
-
-Never install, distribute or commit:
-
-```text
-infrastructure/runtime/tls/ca.key
-```
-
-Confirm that the CA is trusted:
-
-```powershell
-Get-ChildItem Cert:\CurrentUser\Root |
-  Where-Object {
-    $_.Subject -eq "CN=Monster Tamers Local Development CA"
-  } |
-  Select-Object Subject, Thumbprint, NotAfter
-```
-
-If certificates are regenerated, remove the old development CA before importing the new one:
-
-```powershell
-Get-ChildItem Cert:\CurrentUser\Root |
-  Where-Object {
-    $_.Subject -eq "CN=Monster Tamers Local Development CA"
-  } |
-  Remove-Item
-```
+See the root [README.md](../README.md#trust-the-local-development-ca) for
+Windows, macOS, and Linux trust-store commands (including replacing the CA
+after regeneration).
 
 ### Verify generated material
 
-Confirm that generated secrets are ignored:
+Confirm that generated secrets are ignored by Git:
 
-```powershell
-git check-ignore -v `
-  infrastructure/runtime/tls/ca.key `
-  infrastructure/runtime/tls/truststore.p12 `
-  infrastructure/runtime/tls/tls-password.txt `
+```bash
+git check-ignore -v \
+  infrastructure/runtime/tls/ca.key \
+  infrastructure/runtime/tls/truststore.p12 \
+  infrastructure/runtime/tls/tls-password.txt \
   infrastructure/runtime/tls/gateway-service/server.p12
 ```
 
-Inspect a certificate:
+Optionally inspect the Gateway certificate (requires `openssl` on the host):
 
-```powershell
-openssl x509 `
-  -in infrastructure\runtime\tls\gateway-service\server.crt `
-  -noout `
-  -subject `
-  -issuer `
-  -dates `
-  -ext subjectAltName
+```bash
+openssl x509 \
+  -in infrastructure/runtime/tls/gateway-service/server.crt \
+  -noout -subject -issuer -dates -ext subjectAltName
 ```
 
-The Gateway certificate should include:
-
-```text
-DNS:gateway-service
-DNS:localhost
-IP Address:127.0.0.1
-```
-
-Each internal service certificate contains its Docker Compose DNS name, `localhost` and `127.0.0.1`.
-
-Verify a service keystore:
-
-```powershell
-$tlsPassword = Get-Content `
-  infrastructure\runtime\tls\tls-password.txt `
-  -Raw
-
-keytool -list `
-  -keystore infrastructure\runtime\tls\gateway-service\server.p12 `
-  -storetype PKCS12 `
-  -storepass $tlsPassword
-
-Remove-Variable tlsPassword
-```
+The Gateway certificate includes `DNS:gateway-service`, `DNS:localhost`, and
+`IP Address:127.0.0.1`. Each internal service certificate contains its Docker
+Compose DNS name, `localhost`, and `127.0.0.1`.
 
 ## Backend environment configuration
 
-Copy the backend environment example:
+`backend/compose.yaml` defines local development defaults for all database,
+JWT, and mail variables, so a `.env` file is optional for standard local runs.
 
-```powershell
-Copy-Item backend/.env.example backend/.env
+To override defaults (for example, custom passwords or SMTP delivery), copy
+the example file:
+
+```bash
+cp backend/.env.example backend/.env
 ```
 
-Edit `backend/.env` locally.
+Edit `backend/.env` locally and pass `--env-file backend/.env` to Docker
+Compose commands. `backend/.env` is ignored by Git and must never be committed.
 
-The file can contain local database, JWT and SMTP configuration. It must not be committed.
+Avoid sharing the output of `docker compose --env-file backend/.env -f backend/compose.yaml config`,
+as it prints interpolated secrets. Use `config --services` when only the
+service list is needed:
 
-Confirm that it is ignored:
-
-```powershell
-git check-ignore -v backend/.env
-git status --short
-```
-
-Avoid running the following command with real credentials when sharing terminal output:
-
-```powershell
-docker compose --env-file backend/.env -f backend/compose.yaml config
-```
-
-The fully rendered Compose configuration can display interpolated secrets.
-
-Use this safer command when only the service inventory is needed:
-
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  config --services
+```bash
+docker compose -f backend/compose.yaml config --services
 ```
 
 ## Container images
 
-Build individual images from the `backend/` directory:
+Build individual backend images from the `backend/` directory:
 
-```powershell
+```bash
 docker build -f gateway-service/Dockerfile -t monster-tamers-gateway .
 docker build -f auth-service/Dockerfile -t monster-tamers-auth .
 docker build -f player-service/Dockerfile -t monster-tamers-player .
@@ -257,121 +171,106 @@ The runtime images:
 
 - run as the non-root `app` user
 - enable HTTPS
-- read the TLS password from a Docker secret
-- mount certificate material at runtime
+- read the TLS password from a Docker secret (`/run/secrets/tls_password`)
+- mount certificate material read-only at runtime under `/run/tls/`
 - validate HTTPS health checks using the local CA
 
-Certificate material is not copied into the images.
+Certificate material is never copied into the images.
 
 ## Local Compose stack
 
-Generate the TLS material before starting the stack.
+Generate the TLS material and start the full stack from the repository root:
 
-From the repository root:
-
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  up --build -d
+```bash
+docker compose -f backend/compose.yaml run --rm tls-init && \
+docker compose -f backend/compose.yaml up --build -d --wait
 ```
 
 Inspect service status:
 
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  ps
+```bash
+docker compose -f backend/compose.yaml ps
 ```
 
-Expected application services:
+Expected running services:
 
 ```text
+frontend
 gateway-service
 auth-service
 player-service
 monster-service
 encounter-service
 simulator-service
+postgres
+player-postgres
+monster-postgres
+encounter-postgres
 ```
 
-All application services should become `healthy`.
-
-The PostgreSQL containers should also become `healthy`.
+All six Spring Boot services and all four PostgreSQL containers should report
+`healthy`.
 
 ### Check Gateway health
 
+On macOS/Linux:
+```bash
+curl -fsSL https://localhost:8080/actuator/health
+```
+
+On Windows (PowerShell):
 ```powershell
 Invoke-RestMethod https://localhost:8080/actuator/health
 ```
 
-Expected status:
+Expected status: `UP`.
 
-```text
-UP
+Plain HTTP should be rejected on port `8080` because it expects TLS:
+
+```bash
+curl -fsS http://localhost:8080/actuator/health || echo "Plain HTTP rejected as expected"
 ```
-
-Plain HTTP should not work on the Gateway application port:
-
-```powershell
-try {
-    Invoke-WebRequest http://localhost:8080/actuator/health
-} catch {
-    $_.Exception.Message
-}
-```
-
-The HTTP request should fail because port `8080` expects TLS.
 
 ### Check internal HTTPS health
 
-Gateway to Auth Service:
+Verify that internal containers trust the local CA and can reach each other
+over HTTPS:
 
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  exec gateway-service `
-  wget `
-  --ca-certificate=/run/tls/ca.crt `
-  --spider `
-  --no-verbose `
+```bash
+# Gateway -> Auth Service
+docker compose -f backend/compose.yaml exec gateway-service \
+  wget --ca-certificate=/run/tls/ca.crt --spider --no-verbose \
   https://auth-service:8081/actuator/health
-```
 
-Auth Service to Player Service:
-
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  exec auth-service `
-  wget `
-  --ca-certificate=/run/tls/ca.crt `
-  --spider `
-  --no-verbose `
+# Auth Service -> Player Service
+docker compose -f backend/compose.yaml exec auth-service \
+  wget --ca-certificate=/run/tls/ca.crt --spider --no-verbose \
   https://player-service:8082/actuator/health
-```
 
-Player Service to Monster Service:
-
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  exec player-service `
-  wget `
-  --ca-certificate=/run/tls/ca.crt `
-  --spider `
-  --no-verbose `
+# Player Service -> Monster Service
+docker compose -f backend/compose.yaml exec player-service \
+  wget --ca-certificate=/run/tls/ca.crt --spider --no-verbose \
   https://monster-service:8083/actuator/health
+
+# Encounter Service -> Simulator Service
+docker compose -f backend/compose.yaml exec encounter-service \
+  wget --ca-certificate=/run/tls/ca.crt --spider --no-verbose \
+  https://simulator-service:8085/actuator/health
 ```
 
 Each successful command reports an HTTP `200` response.
 
-### Check Gateway routes
+### Check Gateway routes & OpenAPI
 
+On macOS/Linux:
+```bash
+curl -fsSL https://localhost:8080/docs/auth/v3/api-docs
+curl -fsSL https://localhost:8080/docs/players/v3/api-docs
+curl -fsSL https://localhost:8080/docs/monsters/v3/api-docs
+curl -fsSL https://localhost:8080/docs/encounters/v3/api-docs
+```
+
+On Windows (PowerShell):
 ```powershell
 Invoke-RestMethod https://localhost:8080/docs/auth/v3/api-docs
 Invoke-RestMethod https://localhost:8080/docs/players/v3/api-docs
@@ -379,64 +278,42 @@ Invoke-RestMethod https://localhost:8080/docs/monsters/v3/api-docs
 Invoke-RestMethod https://localhost:8080/docs/encounters/v3/api-docs
 ```
 
-Successful responses confirm that Gateway trusts the backend service certificates and can route to the internal services over HTTPS.
+Successful responses confirm that the Gateway trusts internal service
+certificates and can route over HTTPS. Aggregated Swagger UI is available at
+`https://localhost:8080/swagger-ui.html`, and committed OpenAPI snapshots live
+in [docs/openapi/](../docs/openapi/).
 
 ### View logs
 
-View all logs:
+```bash
+# All services
+docker compose -f backend/compose.yaml logs -f
 
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  logs -f
-```
+# Single service (e.g., Auth Service confirmation codes)
+docker compose -f backend/compose.yaml logs -f auth-service
 
-View logs for one service:
-
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  logs -f auth-service
-```
-
-View recent logs without following:
-
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  logs simulator-service --tail 200
+# Recent logs without following
+docker compose -f backend/compose.yaml logs simulator-service --tail 200
 ```
 
 ### Stop the stack
 
 Stop the stack while preserving database volumes:
 
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  down
+```bash
+docker compose -f backend/compose.yaml down
 ```
 
-Remove containers and database volumes:
+Remove containers and database volumes (permanently deletes local database
+data):
 
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  down -v
+```bash
+docker compose -f backend/compose.yaml down -v
 ```
 
 ## Gateway routes
 
-The public Gateway is available at:
-
-```text
-https://localhost:8080
-```
+The public Gateway is available at `https://localhost:8080`:
 
 | Gateway route | Internal HTTPS target |
 |---|---|
@@ -444,64 +321,99 @@ https://localhost:8080
 | `/api/players/**` | `https://player-service:8082` |
 | `/api/monsters/**` | `https://monster-service:8083` |
 | `/api/encounters/**` | `https://encounter-service:8084` |
+| `/docs/{service}/v3/api-docs` | Routed `/v3/api-docs` for `auth`, `players`, `monsters`, `encounters` |
 
-Simulator Service has no public Gateway route.
-
-Internal endpoints under `/internal/**` are not routed publicly through Gateway.
+Simulator Service has no public Gateway route. Internal endpoints under
+`/internal/**` are never routed publicly through the Gateway.
 
 ## Service-to-service TLS
 
-The current internal HTTPS connections include:
+Active internal HTTPS connections over the private `backend` Docker network:
 
 ```text
-Gateway → Auth Service
-Gateway → Player Service
-Gateway → Monster Service
-Gateway → Encounter Service
-Auth Service → Player Service
-Player Service → Monster Service
-```
-
-Future Encounter-to-Simulator communication must use:
-
-```text
-https://simulator-service:8085
+Frontend (Nginx)  -> Gateway Service
+Gateway Service   -> Auth Service
+Gateway Service   -> Player Service
+Gateway Service   -> Monster Service
+Gateway Service   -> Encounter Service
+Auth Service      -> Player Service
+Player Service    -> Monster Service
+Player Service    -> Encounter Service
+Encounter Service -> Monster Service
+Encounter Service -> Simulator Service
 ```
 
 Internal clients:
 
-- validate the local or deployment CA
+- validate the local or deployment CA via the shared truststore
 - keep hostname verification enabled
 - do not use trust-all certificate managers
 - do not disable certificate validation
 
-TLS secures transport and server identity. Authorization for internal endpoints remains a separate concern.
+TLS secures transport and server identity. Authorization for internal endpoints
+remains a separate concern.
 
 ## Frontend connection
 
-The local frontend development server can run on:
-
-```text
-http://localhost:5173
-```
-
-The frontend calls the backend through the HTTPS Gateway:
+- **Docker stack (default):** Open `http://localhost:3000`. The `frontend`
+  Nginx container proxies `/api/` to `https://gateway-service:8080` while
+  verifying `/run/tls/ca.crt`.
+- **Vite dev server (hot reload):** Create `frontend/.env.local` with:
 
 ```dotenv
 VITE_API_MODE=http
-VITE_GATEWAY_BASE_URL=https://localhost:8080
-VITE_API_BASE_URL=https://localhost:8080/api
+VITE_GATEWAY_BASE_URL=
+VITE_API_BASE_URL=/api
+VITE_MOCK_LATENCY_MS=0
 ```
 
-These local overrides belong in:
+Leave `VITE_GATEWAY_BASE_URL` empty so the browser sends relative `/api`
+requests to `http://localhost:5173`, which `frontend/vite.config.ts` proxies to
+`https://localhost:8080`. Keeping requests same-origin ensures
+`SameSite=Strict` refresh cookies work identically in development and Docker.
+The Gateway still allows `http://localhost:5173` and `http://localhost:3000` in
+its CORS configuration with `allowCredentials: true`.
 
-```text
-frontend/.env.local
-```
+## Authentication & security
 
-The browser must trust the local development CA before HTTPS requests to Gateway will succeed.
+### JWT access tokens & rotating refresh cookies
 
-The HTTP Vite origin is intentionally allowed by Gateway CORS configuration. The frontend-to-Gateway connection still uses HTTPS.
+- **Access tokens**: Short-lived signed JWTs (`JWT_ACCESS_TOKEN_TTL`, default
+  `15m`) returned in the login and refresh response bodies and validated by
+  downstream services to scope queries and mutations to the authenticated
+  account.
+- **Refresh tokens**: 256-bit opaque tokens stored as SHA-256 hashes in
+  PostgreSQL (`auth_refresh_token`) and delivered exclusively via an
+  `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/auth` cookie
+  (`POST /api/auth/refresh`).
+- **Rotation & replay protection**: Every refresh rotates the token
+  (single-use). Reusing a revoked refresh token triggers replay protection and
+  revokes all active refresh tokens for that account.
+- **Logout**: `POST /api/auth/logout` revokes the current refresh session
+  server-side and clears the cookie (idempotent).
+
+Relevant `auth-service` environment variables:
+
+| Variable | Default |
+|---|---|
+| `JWT_ACCESS_TOKEN_TTL` | `15m` |
+| `REFRESH_TOKEN_TTL` | `30d` |
+| `REFRESH_TOKEN_COOKIE_NAME` | `refresh_token` |
+| `REFRESH_TOKEN_COOKIE_PATH` | `/api/auth` |
+| `REFRESH_TOKEN_COOKIE_SECURE` | `true` |
+| `REFRESH_TOKEN_COOKIE_SAME_SITE` | `Strict` |
+
+### Login brute-force protection
+
+`POST /api/auth/login` limits failed login attempts per normalized email using
+in-memory Bucket4j buckets, returning `429` (`auth.too_many_login_attempts`)
+when the limit is exceeded.
+
+| Variable | Default |
+|---|---|
+| `LOGIN_ATTEMPTS_MAX` | `5` |
+| `LOGIN_ATTEMPTS_REFILL_DURATION` | `15m` |
+| `LOGIN_ATTEMPTS_MAX_BUCKETS` | `10000` |
 
 ## Confirmation email delivery
 
@@ -655,80 +567,77 @@ The current local TLS work secures HTTP communication between application servic
 
 | Module | Responsibility |
 |---|---|
-| `gateway-service` | Public HTTPS entry point and service routing |
-| `auth-service` | Accounts, login, registration and confirmation email |
-| `player-service` | Player bounded context |
-| `monster-service` | Monster bounded context |
-| `encounter-service` | Encounter bounded context |
-| `simulator-service` | Battle simulation |
-| `shared-contracts` | Framework-light shared contracts |
-| `shared-web` | Shared Spring MVC infrastructure |
+| `gateway-service` | Public HTTPS entry point, CORS, API routing, and aggregated Swagger UI |
+| `auth-service` | Registration, confirmation email, login throttling, JWT issuance, rotating refresh cookies, and logout |
+| `player-service` | Player profiles and composed player progress (aggregating Monster and Encounter data) |
+| `monster-service` | Monster species catalogue, owned collections, teams, XP/level-ups, stat-point upgrades, and egg hatching |
+| `encounter-service` | Encounter catalogue, battle orchestration, persisted battle history, and reward coordination |
+| `simulator-service` | Internal battle simulation engine (no public Gateway route) |
+| `shared-contracts` | Framework-light shared DTOs and contracts |
+| `shared-web` | Shared Spring MVC, security, and error-handling infrastructure |
 
 Service modules do not depend on another service's implementation module.
 
 ## Migrations
 
-Flyway migrations are service-owned:
+Flyway migrations are service-owned and live under:
 
 ```text
-{service}/src/main/resources/db/migration/{service}/
+{service}-service/src/main/resources/db/migration/{service}/
 ```
+
+For example, `auth-service/src/main/resources/db/migration/auth/`.
 
 ## Validation
 
 Run focused Auth Service tests:
 
-```powershell
+```bash
 cd backend
-.\mvnw.cmd -pl auth-service -am clean test
+./mvnw -pl auth-service -am clean test
 ```
 
-Run complete backend verification:
+Run complete backend verification (Docker Desktop must be running for
+Testcontainers):
 
-```powershell
+```bash
 cd backend
-.\mvnw.cmd clean verify
+./mvnw clean verify
 ```
 
-Validate the Compose service inventory without printing interpolated configuration:
+*(On Windows PowerShell, use `.\mvnw.cmd` instead of `./mvnw`.)*
 
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  config --services
+Validate the Compose service inventory without printing interpolated secrets:
+
+```bash
+docker compose -f backend/compose.yaml config --services
 ```
 
-Build the Auth Service image:
+Build a single service image (example: `auth-service`):
 
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  build auth-service
+```bash
+docker compose -f backend/compose.yaml build auth-service
 ```
 
 Start and validate the complete HTTPS stack:
 
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  up --build -d
-
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  ps
-
-Invoke-RestMethod https://localhost:8080/actuator/health
+```bash
+docker compose -f backend/compose.yaml run --rm tls-init && \
+docker compose -f backend/compose.yaml up --build -d --wait
+docker compose -f backend/compose.yaml ps
+curl -fsSL https://localhost:8080/actuator/health
 ```
 
-Check that generated TLS secrets are not tracked:
+Check that generated TLS secrets are not tracked by Git:
 
+On macOS/Linux:
+```bash
+git ls-files | grep -E "runtime/tls|\.p12$|\.key$|tls-password"
+```
+
+On Windows (PowerShell):
 ```powershell
-git ls-files |
-  Select-String "runtime/tls|\.p12$|\.key$|tls-password"
+git ls-files | Select-String "runtime/tls|\.p12$|\.key$|tls-password"
 ```
 
 The command should produce no output.
