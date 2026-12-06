@@ -93,8 +93,12 @@ Encounter Services.
   are available through the frontend and Auth Service. Accounts are persisted
   with unique identifiers, and account creation triggers player/collection
   initialization.
-- **US-02 - Log in: Implemented.** The login form calls the Auth Service,
-  receives a JWT, stores the access token and protects the game routes.
+- **US-02 - Log in: Implemented.** The login form calls the Auth Service
+  (protected by per-email Bucket4j login throttling), receives a short-lived
+  in-memory JWT access token alongside a rotating `HttpOnly`, `Secure`,
+  `SameSite=Strict` refresh cookie, restores sessions on startup, renews
+  expired access tokens transparently, revokes refresh sessions on logout, and
+  protects the game routes.
 - **US-03 - Have my progress available when I return: Implemented.** The
   Player Service composes the player's progress (collection and team size,
   pending stat points, cleared encounters, wins and losses, final boss) from
@@ -351,6 +355,18 @@ the user stories above.
   stored using the Auth Service's password-hashing mechanism.
 - Request validation, normalized email handling and structured error responses
   are covered by backend code and tests.
+- Persistent sessions use 256-bit opaque refresh tokens stored as SHA-256 hashes
+  in PostgreSQL and delivered exclusively via `HttpOnly`, `Secure`,
+  `SameSite=Strict`, `Path=/api/auth` cookies (never returned to frontend
+  JavaScript), with single-use rotation, replay protection (reusing a revoked
+  token revokes all active tokens of that account) and idempotent server-side
+  logout (`POST /api/auth/logout`).
+- Short-lived JWT access tokens are kept only in frontend memory (no
+  `sessionStorage` persistence) with startup session restore and single-flight
+  `401` refresh-and-retry.
+- Login brute-force protection limits failed login attempts per normalized email
+  using in-memory Bucket4j (`5` failed attempts restored over `15` minutes,
+  returning `429 auth.too_many_login_attempts`).
 
 **Still missing or requiring verification**
 
@@ -428,8 +444,10 @@ http://localhost:3000
 ## Frontend development
 
 For hot reload, run the Vite development server against the running backend.
-The browser then calls the HTTPS Gateway directly, so the local development CA
-must be trusted first.
+Vite proxies `/api` requests to the HTTPS Gateway (`https://localhost:8080`) so
+requests remain same-origin and `SameSite=Strict` refresh cookies work
+identically to Docker. Trusting the local development CA is still recommended
+when opening the Gateway or Swagger UI directly in the browser.
 
 ### Trust the local development CA
 
@@ -526,8 +544,8 @@ on Windows:
 ```powershell
 @"
 VITE_API_MODE=http
-VITE_GATEWAY_BASE_URL=https://localhost:8080
-VITE_API_BASE_URL=https://localhost:8080/api
+VITE_GATEWAY_BASE_URL=
+VITE_API_BASE_URL=/api
 VITE_MOCK_LATENCY_MS=0
 "@ | Set-Content frontend\.env.local
 ```
@@ -536,8 +554,8 @@ on mac/Linux:
 ```powershell
 cat << 'EOF' > frontend/.env.local
 VITE_API_MODE=http
-VITE_GATEWAY_BASE_URL=https://localhost:8080
-VITE_API_BASE_URL=https://localhost:8080/api
+VITE_GATEWAY_BASE_URL=
+VITE_API_BASE_URL=/api
 VITE_MOCK_LATENCY_MS=0
 EOF
 ```
