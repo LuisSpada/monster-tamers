@@ -20,6 +20,7 @@ RUN sed -i 's/\r$//' mvnw \
 
 COPY shared-contracts/src shared-contracts/src
 COPY shared-web/src shared-web/src
+COPY shared-outbox/src shared-outbox/src
 COPY player-service/src player-service/src
 
 RUN --mount=type=cache,target=/root/.m2 ./mvnw \
