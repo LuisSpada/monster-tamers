@@ -599,6 +599,9 @@ Press `Ctrl+C` to stop following the logs. This does not stop the containers.
 Email delivery is not required for the current local setup because
 `MAIL_MODE=logging` writes the code directly to the Auth Service logs.
 
+The same flow through the API, from registration to the first battle, is shown
+in the [API example](docs/api-example.md).
+
 ## Local addresses
 
 | Component | Address |
