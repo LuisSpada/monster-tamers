@@ -290,6 +290,10 @@ jobs:
               > /dev/null
           done
 
+      - name: Verify gameplay through the Gateway
+        shell: bash
+        run: ./infrastructure/tests/gameplay-smoke.sh
+
       - name: Verify plaintext HTTP is rejected
         shell: bash
         run: |
