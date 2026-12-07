@@ -45,6 +45,12 @@ Only the Gateway is exposed publicly by the backend Docker Compose stack.
 Internal services communicate directly over the private Docker network;
 their APIs and databases are not exposed publicly.
 
+Simulator is a separate service by design. It is a stateless, CPU-bound
+rules engine: it can be scaled independently of Encounter, which owns state
+and a database; it can be reused outside Encounter (balance runs, replays);
+and balance changes are released without redeploying Encounter. The
+trade-off is one extra internal network call per battle.
+
 ## OpenAPI specifications
 
 Committed OpenAPI snapshots are available under
