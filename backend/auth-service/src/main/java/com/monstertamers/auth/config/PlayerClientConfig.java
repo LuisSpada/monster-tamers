@@ -1,5 +1,6 @@
 package com.monstertamers.auth.config;
 
+import com.monstertamers.web.security.ServiceTokenInterceptor;
 import java.net.http.HttpClient;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -12,7 +13,10 @@ import org.springframework.web.client.RestClient;
 public class PlayerClientConfig {
 
     @Bean
-    RestClient playerRestClient(PlayerClientProperties properties) {
+    RestClient playerRestClient(
+            PlayerClientProperties properties,
+            ServiceTokenInterceptor serviceTokenInterceptor
+    ) {
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(properties.connectTimeout())
                 .build();
@@ -23,6 +27,7 @@ public class PlayerClientConfig {
         return RestClient.builder()
                 .baseUrl(properties.baseUrl())
                 .requestFactory(requestFactory)
+                .requestInterceptor(serviceTokenInterceptor)
                 .build();
     }
 }
