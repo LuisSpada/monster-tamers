@@ -30,6 +30,9 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableConfigurationProperties({JwtProperties.class, PublicPathsProperties.class})
 public class JwtSecurityAutoConfiguration {
 
+    public static final String INTERNAL_SCOPE = "internal";
+    private static final String INTERNAL_AUTHORITY = "SCOPE_" + INTERNAL_SCOPE;
+
     /** Open in every service. */
     private static final String[] SERVICE_PATHS = {
             "/actuator/health",
@@ -37,9 +40,7 @@ public class JwtSecurityAutoConfiguration {
             "/swagger-ui.html",
             "/swagger-ui/**",
             "/v3/api-docs",
-            "/v3/api-docs/**",
-            // Service-to-service calls; not routed by the gateway. Temporary until #87.
-            "/internal/**"
+            "/v3/api-docs/**"
     };
 
     /** Same secret as auth-service signs tokens with. */
@@ -64,6 +65,7 @@ public class JwtSecurityAutoConfiguration {
                     // Without this, Security blocks that forward and the 500 shows up as 401/403.
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
                     auth.requestMatchers(SERVICE_PATHS).permitAll();
+                    auth.requestMatchers("/internal/**").hasAuthority(INTERNAL_AUTHORITY);
                     if (!publicPaths.publicPaths().isEmpty()) {
                         auth.requestMatchers(publicPaths.publicPaths().toArray(String[]::new)).permitAll();
                     }

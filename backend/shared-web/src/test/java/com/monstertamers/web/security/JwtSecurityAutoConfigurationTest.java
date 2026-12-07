@@ -73,10 +73,31 @@ class JwtSecurityAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("Internal paths are open without a token")
-    void internalPath_open() throws Exception {
+    @DisplayName("Internal paths without a token are rejected with 401")
+    void internalPath_withoutToken_unauthorized() throws Exception {
         mockMvc.perform(get("/internal/ping"))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("common.unauthorized"));
+    }
+
+    @Test
+    @DisplayName("Internal paths with a user token are rejected with 403")
+    void internalPath_withUserToken_forbidden() throws Exception {
+        String accountId = UUID.randomUUID().toString();
+
+        mockMvc.perform(get("/internal/ping").header("Authorization", "Bearer " + token(accountId)))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("common.forbidden"));
+    }
+
+    @Test
+    @DisplayName("Internal paths with a service token are allowed")
+    void internalPath_withServiceToken_succeeds() throws Exception {
+        mockMvc.perform(get("/internal/ping").header("Authorization", "Bearer " + serviceToken("auth-service")))
+                .andExpect(status().isOk())
+                .andExpect(content().string("internal"));
     }
 
     @Test
@@ -87,12 +108,24 @@ class JwtSecurityAutoConfigurationTest {
     }
 
     private static String token(String subject) {
-        var key = new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-        var claims = JwtClaimsSet.builder()
+        return encodeToken(JwtClaimsSet.builder()
                 .subject(subject)
                 .issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(300))
-                .build();
+                .build());
+    }
+
+    private static String serviceToken(String serviceName) {
+        return encodeToken(JwtClaimsSet.builder()
+                .subject(serviceName)
+                .claim("scope", JwtSecurityAutoConfiguration.INTERNAL_SCOPE)
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(60))
+                .build());
+    }
+
+    private static String encodeToken(JwtClaimsSet claims) {
+        var key = new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
         var parameters = JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims);
         return NimbusJwtEncoder.withSecretKey(key).build().encode(parameters).getTokenValue();
     }
