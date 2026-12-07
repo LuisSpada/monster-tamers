@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class BattleServiceTest {
@@ -86,27 +87,15 @@ class BattleServiceTest {
 
     @Test
     void producesBattleEventsAndOutcome() {
-        BattleResponse response =
-                battleService.simulate(
-                        request(
-                                List.of(
-                                        monster(
-                                                FIRST_MONSTER_ID,
-                                                "Fierce Fox"
-                                        )
-                                )
-                        )
-                );
+        BattleResponse response = battleService.simulate(request(List.of(strongMonster()), 1));
 
         assertThat(response.id()).isNotNull();
         assertThat(response.encounterId())
                 .isEqualTo(ENCOUNTER_ID);
 
-        assertThat(response.outcome())
-                .isIn("victory", "defeat");
-
-        assertThat(response.rounds())
-                .isBetween(1, 10);
+        assertThat(response.outcome()).isEqualTo("victory");
+        assertThat(response.rounds()).isEqualTo(3);
+        assertThat(response.events().getLast().message()).isEqualTo("Your team won the battle.");
 
         assertThat(response.events())
                 .isNotEmpty();
@@ -138,6 +127,22 @@ class BattleServiceTest {
                     assertThat(event.message())
                             .isNotBlank();
                 });
+    }
+
+    @Test
+    @DisplayName("simulate defeats a weak team against a much stronger opponent")
+    void simulate_outmatchedTeam_defeated() {
+
+        // given
+        BattleRequest request = request(List.of(weakMonster()), 5);
+
+        // when
+        BattleResponse response = battleService.simulate(request);
+
+        // then
+        assertThat(response.outcome()).isEqualTo("defeat");
+        assertThat(response.rounds()).isEqualTo(1);
+        assertThat(response.events().getLast().message()).isEqualTo("Your team was defeated.");
     }
 
     @Test
@@ -207,6 +212,11 @@ class BattleServiceTest {
     private BattleRequest request(
             List<BattleRequest.MonsterInput> team
     ) {
+        return request(team, 1);
+    }
+
+    private BattleRequest request(List<BattleRequest.MonsterInput> team, int opponentLevel) {
+
         return new BattleRequest(
                 new BattleRequest.EncounterInput(
                         ENCOUNTER_ID,
@@ -217,11 +227,33 @@ class BattleServiceTest {
                                         OPPONENT_ID,
                                         "Meadow Pup",
                                         "Fighter",
-                                        1
+                                        opponentLevel
                                 )
                         )
                 ),
                 team
+        );
+    }
+
+    private BattleRequest.MonsterInput strongMonster() {
+
+        return new BattleRequest.MonsterInput(
+                FIRST_MONSTER_ID,
+                "Fierce Fox",
+                "Fighter",
+                1,
+                new BattleRequest.StatsInput(40, 200, 60, 40)
+        );
+    }
+
+    private BattleRequest.MonsterInput weakMonster() {
+
+        return new BattleRequest.MonsterInput(
+                FIRST_MONSTER_ID,
+                "Fierce Fox",
+                "Fighter",
+                1,
+                new BattleRequest.StatsInput(1, 10, 60, 0)
         );
     }
 
