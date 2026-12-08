@@ -88,6 +88,14 @@ jobs:
             infrastructure/runtime/tls/truststore.p12 \
             infrastructure/runtime/tls/tls-password.txt
 
+      - name: Generate temporary JWT secret
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          openssl rand -base64 48 | tr -d '\n' > infrastructure/runtime/jwt-secret.txt
+          chmod 644 infrastructure/runtime/jwt-secret.txt
+
       - name: Validate generated TLS stores
         shell: bash
         run: |

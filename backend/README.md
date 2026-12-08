@@ -71,6 +71,8 @@ and one certificate for each application service.
 - one PKCS#12 server keystore per service (`<service>/server.p12`)
 - one shared PKCS#12 truststore (`truststore.p12`)
 - one local TLS password file (`tls-password.txt`)
+- one random JWT signing secret for this installation
+  (`infrastructure/runtime/jwt-secret.txt`)
 
 Generated material is written to:
 
@@ -133,8 +135,10 @@ Compose DNS name, `localhost`, and `127.0.0.1`.
 
 ## Backend environment configuration
 
-`backend/compose.yaml` defines local development defaults for all database,
-JWT, and mail variables, so a `.env` file is optional for standard local runs.
+`backend/compose.yaml` defines local development defaults for all database
+and mail variables, so a `.env` file is optional for standard local runs. The
+JWT signing secret is not configured here: `tls-init` generates it per
+installation.
 
 To override defaults (for example, custom passwords or SMTP delivery), copy
 the example file:
