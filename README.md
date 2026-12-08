@@ -429,6 +429,9 @@ docker compose -f backend/compose.yaml run --rm tls-init && docker compose -f ba
 does nothing if they already exist. The default development TLS password can be
 overridden with the `TLS_PASSWORD` environment variable.
 
+`tls-init` also generates a random JWT signing secret for this installation in
+`infrastructure/runtime/jwt-secret.txt`. The services do not start without it.
+
 The generated certificates, private keys, keystores and password file are
 stored under:
 

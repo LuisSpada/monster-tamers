@@ -170,7 +170,7 @@ Create the local backend environment file:
 Copy-Item backend/.env.example backend/.env
 ```
 
-Edit `backend/.env` with local database, JWT and optional SMTP settings.
+Edit `backend/.env` with local database and optional SMTP settings.
 
 Never commit the real file.
 
