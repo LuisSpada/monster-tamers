@@ -34,6 +34,168 @@ monster-tamers/
 └── README.md
 ```
 
+## Game rules
+
+Monster Tamers is a single-player monster-collecting and auto-battler game.
+Players build a team from their collection, challenge a sequence of encounters
+of increasing difficulty, earn experience and monster eggs, upgrade their
+monsters' stats, and work toward defeating the final boss.
+
+### Encounter rules
+
+- **Starter collection and Talent:** When a new account is initialized, the
+  player automatically receives **3 random level-1 starter monsters**. Each
+  monster belongs to one of four classes (`Fighter`, `Guardian`, `Shaman`,
+  `Trickster`) and rolls a normally distributed **Talent** value between `80`
+  and `120` (mean `100`, standard deviation `8`). Talent scales the monster's
+  initial base stats (`round(baseStat * talent / 100)`, minimum `1`) and all
+  future XP gains.
+- **Team composition:** A battle team must contain **1 to 3 unique monsters**
+  owned by the authenticated player.
+- **Encounter progression:** The game contains 5 ordered encounters. Only the
+  first encounter starts `available`; all subsequent encounters remain `locked`
+  until the preceding encounter is `cleared`. Already-cleared encounters can be
+  replayed at any time.
+
+| Order | Encounter | Opponents (Class, Level) | Egg chance | Reward classes | Final boss |
+|---|---|---|---|---|---|
+| 1 | Meadow Scouts | Meadow Pup (Fighter, 1), Field Mouse (Trickster, 1) | 20% | Fighter, Trickster | No |
+| 2 | Old Quarry | Rock Cub (Guardian, 2), Quarry Boar (Fighter, 2) | 25% | Guardian, Fighter | No |
+| 3 | Mossy Ruins | Ruin Wisp (Shaman, 3), Moss Gecko (Trickster, 3), Stone Newt (Guardian, 3) | 30% | Shaman, Trickster | No |
+| 4 | Misty Forest | Fog Wolf (Fighter, 3), Forest Scout (Trickster, 3), Mist Owl (Shaman, 4) | 35% | Fighter, Guardian, Shaman | No |
+| 5 | Frostpeak Summit | Frost Titan (Guardian, 10) | 0% | — | Yes |
+
+- **Combat resolution:** Battles are resolved server-side as a deterministic
+  turn-based auto-battle by the Simulator Service.
+  - A deterministic seed is derived from the encounter ID and the ordered list
+    of player team monster IDs.
+  - Each round, the **player's team acts first**, followed by the **enemy
+    team** (if any enemies remain undefeated).
+  - Living combatants act in order and always attack the **first undefeated
+    opposing combatant**.
+  - **Damage formula:**
+    `damage = max(1, attack - defence + variation)`, where:
+    - `attack = strength + 2 * level`
+    - `defence = level + floor(agility / 10)`
+    - `variation` is a deterministic integer in `[-3, +3]` derived from the
+      battle seed, round, attacker index and attacker ID.
+  - Enemy combat stats are derived from their level:
+    `strength = 8 + 3 * level`, `hp = 60 + 20 * level`,
+    `accuracy = min(100, 55 + 3 * level)`, `agility = 25 + 4 * level`.
+
+### Lifecycle
+
+1. **Account setup:** Register an account, confirm registration, and log in.
+   Account creation automatically initializes the player profile and starter
+   collection.
+2. **Preparation:** Browse the monster collection and species catalogue, inspect
+   stats, spend any pending stat points, and save a valid team of 1 to 3
+   monsters.
+3. **Encounter execution:** Select an `available` or `cleared` encounter and
+   start the battle. Battles resolve synchronously in a single server-side
+   request (there is no mid-battle turn input or escape action):
+   1. Encounter Service validates the team (`1..3` unique monster IDs) and
+      verifies that the encounter exists and is not `locked`.
+   2. Encounter Service fetches the player's monsters from Monster Service and
+      verifies ownership and integrity.
+   3. Encounter Service sends the team and encounter opponents to Simulator
+      Service and validates the returned battle result.
+   4. Encounter Service grants post-battle rewards (XP and, on victory, a
+      possible egg) through Monster Service.
+   5. Encounter Service persists the battle summary, round-by-round event log
+      and rewards to battle history.
+   6. On victory, Encounter Service marks the encounter `cleared` and unlocks
+      the next encounter in order.
+4. **Progression & replay:** Inspect the battle result and history, allocate
+   earned stat points to strengthen monsters, and challenge the next unlocked
+   encounter (or replay earlier ones to farm XP and eggs).
+
+### Outcomes
+
+- **Victory:**
+  - The encounter is marked `cleared` and the next encounter becomes
+    `available` (replaying an already-cleared encounter leaves progress
+    unchanged).
+  - Every participating team monster receives base XP of
+    `30 + 10 * encounterOrder`, scaled by its Talent
+    (`round(baseXp * talent / 100)`).
+  - An egg drop is rolled against the encounter's `eggChance` (`0..100`). If
+    successful, a random species from the encounter's reward classes is hatched
+    at level 1 with a freshly rolled Talent and added to the player's
+    collection.
+- **Defeat:**
+  - Encounter progression does not advance.
+  - Every participating team monster still receives reduced base XP equal to
+    `25%` of the victory base XP (rounded), scaled by its Talent.
+  - No egg reward is granted.
+- **Level-ups and stat upgrades:**
+  - Reaching `level * 100` XP levels a monster up and carries over any
+    remaining XP (multiple level-ups from a single battle are supported).
+  - Each level gained awards **1 pending stat point**.
+  - Spending a stat point permanently increases the chosen stat (`+5` for `HP`;
+    `+1` for `Strength`, `Accuracy` or `Agility`) and records an entry in the
+    monster's upgrade history.
+
+### Termination conditions
+
+- **Battle termination:** A battle ends as soon as one of the following occurs:
+  1. All enemy combatants reach `0 HP` → **Victory**.
+  2. All player combatants reach `0 HP` → **Defeat**.
+  3. **Maximum round limit (`10` rounds) reached:** If combatants remain active
+     on both sides after round 10, the battle terminates and compares total
+     remaining HP across each side. If `playerRemainingHp >= enemyRemainingHp`,
+     the outcome is **Victory** (ties favor the player); otherwise **Defeat**.
+- **Progression termination:**
+  - Individual monsters stop gaining XP once they reach the **level cap
+    (`level 10`)**; XP at max level is ignored.
+  - Defeating encounter 5 (**Frostpeak Summit**, `isFinalBoss = true`) completes
+    the campaign journey; no further encounters unlock, though all encounters
+    remain replayable.
+
+### Handling of contingencies
+
+Contingencies cover invalid inputs, edge cases, concurrency, service failures
+and tampering attempts outside the normal gameplay flow:
+
+- **Invalid or disallowed gameplay requests:**
+  - Teams with fewer than 1 or more than 3 monsters, null IDs, or duplicate
+    monsters are rejected with `422` (`battle.team_invalid` /
+    `team.duplicate_monster`).
+  - Attempting to use a monster not owned by the authenticated player is
+    rejected (`422 team.monster_not_owned` when saving a team;
+    `502 battle.monsters_unavailable` when starting a battle).
+  - Requesting a nonexistent encounter or battle returns `404`
+    (`encounter.not_found` / `battle.not_found`).
+  - Starting a `locked` encounter is rejected with `409` (`encounter.locked`).
+  - Attempting to spend a stat point when a monster has `0` pending points is
+    rejected with `409` (`monster.no_stat_points`).
+- **Concurrency and idempotency:**
+  - Spending stat points and granting post-battle XP acquire row-level database
+    locks on the affected monsters so concurrent requests cannot double-spend
+    points or lose XP updates.
+  - Starter-collection initialization is idempotent: if an account already owns
+    monsters, duplicate initialization calls are ignored.
+  - Replaying an already-cleared encounter does not reset or duplicate
+    unlocks.
+- **Downstream service and partial failures:**
+  - If Monster Service is unreachable when loading the battle team or granting
+    XP, the battle request fails with `502` (`battle.monsters_unavailable`) and
+    the transaction rolls back so no inconsistent battle record is persisted.
+  - If Simulator Service is unreachable (`503 battle.simulator_unavailable`) or
+    returns a malformed payload (`502 battle.simulator_response_invalid`), the
+    battle is aborted cleanly without altering player progress.
+  - **Graceful egg-reward degradation:** If an egg drop is triggered on victory
+    but Monster Service fails to hatch the monster, the failure is logged and
+    the battle still completes with `egg = null` rather than discarding the
+    player's victory and XP.
+- **Security and integrity:**
+  - Battle outcomes, XP, egg drops and unlocks are computed exclusively on the
+    backend; client-submitted outcomes are never accepted.
+  - All player data is scoped to the authenticated JWT identity, internal
+    endpoints require short-lived service JWTs, and login attempts are
+    rate-limited (`429`). Further threat-model controls and mitigations are
+    tracked in [docs/requirements/THREAT_MODEL.md](docs/requirements/THREAT_MODEL.md).
+
 ## Architecture
 
 The following diagram shows the implemented microservice architecture,
