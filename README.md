@@ -664,6 +664,12 @@ npm run build
 The backend tests may use Testcontainers, so Docker Desktop must be running.
 The frontend tests use the local mock data and do not require the backend.
 
+### Performance
+
+Locust load tests through the Gateway are described in
+[performance/README.md](performance/README.md); the latest results are in the
+[performance report](docs/performance-report.md).
+
 ## Verify HTTPS routing
 
 #### Check the Gateway:

@@ -304,6 +304,25 @@ services:
     environment:
       TLS_PASSWORD: ${TLS_PASSWORD:-change-me-development-only}
 
+  locust:
+    image: locustio/locust:2.37.10
+    profiles: [performance]
+    working_dir: /mnt/locust
+    volumes:
+      - ../performance:/mnt/locust
+      - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
+    command: >
+      -f locustfile.py
+      --host https://gateway-service:8080
+      --headless
+      --users ${LOCUST_USERS:-50}
+      --spawn-rate ${LOCUST_SPAWN_RATE:-5}
+      --run-time ${LOCUST_RUN_TIME:-3m}
+      --csv results/run
+      --html results/report.html
+    networks:
+      - backend
+
   postgres:
     image: postgres:17-alpine
     environment:
