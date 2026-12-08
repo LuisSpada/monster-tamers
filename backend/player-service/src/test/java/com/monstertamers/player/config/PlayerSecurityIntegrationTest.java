@@ -4,7 +4,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.monstertamers.player.internal.integration.client.monster.MonsterClient;
+import com.monstertamers.web.security.JwtProperties;
+import com.monstertamers.web.security.ServiceTokenIssuer;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.monstertamers.player.PlayerServiceApplication;
 import com.monstertamers.player.TestcontainersConfiguration;
 import java.nio.charset.StandardCharsets;
@@ -48,6 +53,9 @@ class PlayerSecurityIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private MonsterClient monsterClient;
 
     @Test
     void validTokenExposesSubjectAsPrincipalName() throws Exception {
@@ -125,6 +133,51 @@ class PlayerSecurityIntegrationTest {
         assertUnauthorized(
                 mockMvc.perform(get("/api/players/me"))
         );
+    }
+
+    @Test
+    void internalCreatePlayerWithoutTokenReturnsUnauthorized() throws Exception {
+        assertUnauthorized(
+                mockMvc.perform(post("/internal/players")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"accountId":"%s"}
+                                """.formatted(UUID.randomUUID())))
+        );
+    }
+
+    @Test
+    void internalCreatePlayerWithUserTokenReturnsForbidden() throws Exception {
+        String userToken = token(
+                SECRET,
+                UUID.randomUUID().toString(),
+                Instant.now().minusSeconds(10),
+                Instant.now().plusSeconds(300)
+        );
+
+        mockMvc.perform(post("/internal/players")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"accountId":"%s"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("common.forbidden"));
+    }
+
+    @Test
+    void internalCreatePlayerWithServiceTokenSucceeds() throws Exception {
+        ServiceTokenIssuer authServiceIssuer = new ServiceTokenIssuer(new JwtProperties(SECRET), "auth-service");
+        String serviceToken = authServiceIssuer.issue();
+
+        mockMvc.perform(post("/internal/players")
+                        .header("Authorization", "Bearer " + serviceToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"accountId":"%s"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isOk());
     }
 
     private static void assertUnauthorized(

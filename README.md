@@ -187,9 +187,9 @@ Encounter Services.
 
 - **US-25 - Protect collection, history and progress from tampering or loss:
   Partially implemented.** Service-owned PostgreSQL persistence, ownership
-  checks, validation, input/error handling and persisted battle-history lookup
-  are present, as are persisted XP, level-ups, stat upgrades and the
-  player-progress summary.
+  checks, service-to-service JWT authentication on `/internal/**`, validation,
+  input/error handling and persisted battle-history lookup are present, as are
+  persisted XP, level-ups, stat upgrades and the player-progress summary.
 
 ### Our requirements: 15.12.26
 
@@ -373,6 +373,9 @@ the user stories above.
 - Login brute-force protection limits failed login attempts per normalized email
   using in-memory Bucket4j (`5` failed attempts restored over `15` minutes,
   returning `429 auth.too_many_login_attempts`).
+- Service-to-service authentication protects all `/internal/**` endpoints with
+  short-lived HS256 service JWTs (`scope=internal`, 60s TTL), rejecting
+  anonymous calls (`401`) and regular user access tokens (`403`).
 
 **Still missing or requiring verification**
 
