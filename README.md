@@ -705,6 +705,16 @@ for mac/Linux:
 curl -fsS http://localhost:8080/actuator/health || echo "Plain HTTP rejected as expected"
 ```
 
+#### Gameplay through the Gateway:
+
+Registers two players, saves a team, checks that another player's monster is
+rejected and plays a battle. Infrastructure CI runs the same script. Requires
+bash, curl and jq (on Windows use Git Bash or WSL):
+
+```bash
+./infrastructure/tests/gameplay-smoke.sh
+```
+
 ## Security
 
 Never commit:
