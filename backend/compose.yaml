@@ -68,7 +68,6 @@ services:
       AUTH_DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-monster_tamers_auth}
       AUTH_DATABASE_USERNAME: ${POSTGRES_USER:-monster_tamers_auth}
       AUTH_DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-change-me-development-only}
-      JWT_SECRET: ${JWT_SECRET:-change-me-development-only-jwt-secret}
 
       PLAYER_BASE_URL: ${PLAYER_BASE_URL:-https://player-service:8082}
 
@@ -89,6 +88,7 @@ services:
       - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
     secrets:
       - tls_password
+      - jwt_secret
     depends_on:
       postgres:
         condition: service_healthy
@@ -123,8 +123,6 @@ services:
       TLS_TRUST_STORE: /run/tls/truststore.p12
       TLS_TRUST_STORE_TYPE: PKCS12
 
-      JWT_SECRET: ${JWT_SECRET:-change-me-development-only-jwt-secret}
-
       PLAYER_DATABASE_URL: jdbc:postgresql://player-postgres:5432/${PLAYER_POSTGRES_DB:-monster_tamers_player}
       PLAYER_DATABASE_USERNAME: ${PLAYER_POSTGRES_USER:-monster_tamers_player}
       PLAYER_DATABASE_PASSWORD: ${PLAYER_POSTGRES_PASSWORD:-change-me-development-only}
@@ -137,6 +135,7 @@ services:
       - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
     secrets:
       - tls_password
+      - jwt_secret
     depends_on:
       player-postgres:
         condition: service_healthy
@@ -171,8 +170,6 @@ services:
       SERVER_SSL_KEY_STORE_TYPE: PKCS12
       SERVER_SSL_KEY_ALIAS: monster-service
 
-      JWT_SECRET: ${JWT_SECRET:-change-me-development-only-jwt-secret}
-
       MONSTER_DATABASE_URL: jdbc:postgresql://monster-postgres:5432/${MONSTER_POSTGRES_DB:-monster_tamers_monster}
       MONSTER_DATABASE_USERNAME: ${MONSTER_POSTGRES_USER:-monster_tamers_monster}
       MONSTER_DATABASE_PASSWORD: ${MONSTER_POSTGRES_PASSWORD:-change-me-development-only}
@@ -181,6 +178,7 @@ services:
       - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
     secrets:
       - tls_password
+      - jwt_secret
     depends_on:
       monster-postgres:
         condition: service_healthy
@@ -213,8 +211,6 @@ services:
       TLS_TRUST_STORE: /run/tls/truststore.p12
       TLS_TRUST_STORE_TYPE: PKCS12
 
-      JWT_SECRET: ${JWT_SECRET:-change-me-development-only-jwt-secret}
-
       ENCOUNTER_DATABASE_URL: jdbc:postgresql://encounter-postgres:5432/${ENCOUNTER_POSTGRES_DB:-monster_tamers_encounter}
       ENCOUNTER_DATABASE_USERNAME: ${ENCOUNTER_POSTGRES_USER:-monster_tamers_encounter}
       ENCOUNTER_DATABASE_PASSWORD: ${ENCOUNTER_POSTGRES_PASSWORD:-change-me-development-only}
@@ -231,6 +227,7 @@ services:
       - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
     secrets:
       - tls_password
+      - jwt_secret
     depends_on:
       encounter-postgres:
         condition: service_healthy
@@ -265,12 +262,12 @@ services:
       SERVER_SSL_KEY_STORE_TYPE: PKCS12
       SERVER_SSL_KEY_ALIAS: simulator-service
 
-      JWT_SECRET: ${JWT_SECRET:-change-me-development-only-jwt-secret}
     volumes:
       - ../infrastructure/runtime/tls/simulator-service/server.p12:/run/tls/server.p12:ro
       - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
     secrets:
       - tls_password
+      - jwt_secret
     networks:
       - backend
     healthcheck:
@@ -392,3 +389,5 @@ volumes:
 secrets:
   tls_password:
     file: ../infrastructure/runtime/tls/tls-password.txt
+  jwt_secret:
+    file: ../infrastructure/runtime/jwt-secret.txt

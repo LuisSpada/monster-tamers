@@ -85,6 +85,7 @@ vite.config.d.ts
 
 # Generated local TLS material
 /infrastructure/runtime/tls/
+/infrastructure/runtime/jwt-secret.txt
 *.p12
 *.pfx
 *.jks
