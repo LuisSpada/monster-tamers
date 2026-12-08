@@ -225,13 +225,13 @@ private service network and configured TLS trust.
 | 29 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `GET /api/encounters/battles` | Retrieve battle history list |
 | 30 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/encounters/battles/{battleId}` | Request specific battle details |
 | 31 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `GET /api/encounters/battles/{battleId}` | Retrieve specific battle details |
-| 32 | Auth Service | Player Service | HTTPS/TLS | `POST /internal/players` | Create player profile after registration |
-| 33 | Player Service | Monster Service | HTTPS/TLS | `PUT /internal/accounts/{accountId}/collection` | Initialize starter monster collection |
-| 34 | Encounter Service | Monster Service | HTTPS/TLS | `POST /internal/accounts/{accountId}/battle-monsters` | Load battle monsters for encounter |
-| 34a | Encounter Service | Monster Service | HTTPS/TLS | `POST /internal/accounts/{accountId}/monsters/experience` | Grant post-battle experience to team monsters |
-| 35 | Encounter Service | Simulator Service | HTTPS/TLS | `POST /internal/battles` | Execute battle simulation |
-| 35a | Player Service | Monster Service | HTTPS/TLS | `GET /internal/accounts/{accountId}/summary` | Collection size, team size and pending stat points for the player progress |
-| 35b | Player Service | Encounter Service | HTTPS/TLS | `GET /internal/accounts/{accountId}/progress-summary` | Cleared encounters, wins/losses and final-boss status for the player progress |
+| 32 | Auth Service | Player Service | HTTPS/TLS + Service JWT | `POST /internal/players` | Create player profile after registration |
+| 33 | Player Service | Monster Service | HTTPS/TLS + Service JWT | `PUT /internal/accounts/{accountId}/collection` | Initialize starter monster collection |
+| 34 | Encounter Service | Monster Service | HTTPS/TLS + Service JWT | `POST /internal/accounts/{accountId}/battle-monsters` | Load battle monsters for encounter |
+| 34a | Encounter Service | Monster Service | HTTPS/TLS + Service JWT | `POST /internal/accounts/{accountId}/monsters/experience` | Grant post-battle experience to team monsters |
+| 35 | Encounter Service | Simulator Service | HTTPS/TLS + Service JWT | `POST /internal/battles` | Execute battle simulation |
+| 35a | Player Service | Monster Service | HTTPS/TLS + Service JWT | `GET /internal/accounts/{accountId}/summary` | Collection size, team size and pending stat points for the player progress |
+| 35b | Player Service | Encounter Service | HTTPS/TLS + Service JWT | `GET /internal/accounts/{accountId}/progress-summary` | Cleared encounters, wins/losses and final-boss status for the player progress |
 | 36 | Auth Service | Auth PostgreSQL | JDBC | — | Read/write accounts, credentials, and SHA-256 hashed refresh tokens |
 | 37 | Player Service | Player PostgreSQL | JDBC | — | Read/write player profile data |
 | 38 | Monster Service | Monster PostgreSQL | JDBC | — | Read/write monsters, species catalogue, and teams |

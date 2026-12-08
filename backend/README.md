@@ -350,8 +350,9 @@ Internal clients:
 - do not use trust-all certificate managers
 - do not disable certificate validation
 
-TLS secures transport and server identity. Authorization for internal endpoints
-remains a separate concern.
+TLS secures transport and server identity, while service-to-service
+authorization on `/internal/**` is enforced via short-lived HS256 service JWTs
+(see [Service-to-service JWT authentication](#service-to-service-jwt-authentication)).
 
 ## Frontend connection
 
@@ -391,6 +392,17 @@ its CORS configuration with `allowCredentials: true`.
   revokes all active refresh tokens for that account.
 - **Logout**: `POST /api/auth/logout` revokes the current refresh session
   server-side and clears the cookie (idempotent).
+
+### Service-to-service JWT authentication
+
+- **Internal endpoints (`/internal/**`)**: Protected in `shared-web`
+  (`JwtSecurityAutoConfiguration`) by requiring `SCOPE_internal`. Requests
+  without a token receive `401 Unauthorized`; requests with a regular user
+  access token receive `403 Forbidden`.
+- **Service tokens**: Calling services (`auth-service`, `player-service`,
+  `encounter-service`) mint a fresh 60-second HS256 JWT per outgoing internal
+  request via `ServiceTokenIssuer` / `ServiceTokenInterceptor` using the shared
+  `JWT_SECRET`, with `sub` set to `spring.application.name` and `scope=internal`.
 
 Relevant `auth-service` environment variables:
 
