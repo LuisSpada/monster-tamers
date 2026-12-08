@@ -583,13 +583,13 @@ The current local TLS work secures HTTP communication between application servic
 
 | Module | Responsibility |
 |---|---|
-| `gateway-service` | Public HTTPS entry point, CORS, API routing, and aggregated Swagger UI |
-| `auth-service` | Registration, confirmation email, login throttling, JWT issuance, rotating refresh cookies, and logout |
+| `gateway-service` | Public HTTPS entry point, CORS, API routing, `X-Correlation-Id` propagation, security audit logging, and aggregated Swagger UI |
+| `auth-service` | Registration, confirmation email, login throttling, JWT issuance, rotating refresh cookies, logout, and auth security audit logging |
 | `player-service` | Player profiles and composed player progress (aggregating Monster and Encounter data) |
 | `monster-service` | Monster species catalogue, owned collections, teams, XP/level-ups, stat-point upgrades, and egg hatching |
 | `encounter-service` | Encounter catalogue, battle orchestration, persisted battle history, and reward coordination |
 | `simulator-service` | Internal battle simulation engine (no public Gateway route) |
-| `shared-contracts` | Framework-light shared DTOs and contracts |
+| `shared-contracts` | Framework-light shared DTOs, contracts, and structured `SecurityAuditLogger` |
 | `shared-web` | Shared Spring MVC, security, and error-handling infrastructure |
 
 Service modules do not depend on another service's implementation module.
