@@ -1,7 +1,7 @@
 package com.monstertamers.auth.internal.application;
 
 import com.monstertamers.auth.api.AccountCreated;
-import com.monstertamers.auth.internal.client.PlayerClient;
+import com.monstertamers.outbox.OutboxService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -10,10 +10,11 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class AccountCreatedListener {
 
-    private final PlayerClient playerClient;
+    private final OutboxService outboxService;
 
     @EventListener
     public void onAccountCreated(AccountCreated event) {
-        playerClient.createPlayer(event.accountId());
+
+        outboxService.enqueue(CreatePlayerOutboxHandler.TYPE, event.accountId());
     }
 }

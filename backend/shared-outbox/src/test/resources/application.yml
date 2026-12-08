@@ -1,0 +1,9 @@
+spring:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:outbox-schema.sql
+
+app:
+  outbox:
+    initial-backoff: 1m

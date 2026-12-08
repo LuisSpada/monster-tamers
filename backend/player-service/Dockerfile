@@ -7,6 +7,7 @@ COPY mvnw pom.xml ./
 
 COPY shared-contracts/pom.xml shared-contracts/pom.xml
 COPY shared-web/pom.xml shared-web/pom.xml
+COPY shared-outbox/pom.xml shared-outbox/pom.xml
 COPY player-service/pom.xml player-service/pom.xml
 COPY gateway-service/pom.xml gateway-service/pom.xml
 COPY auth-service/pom.xml auth-service/pom.xml
@@ -19,6 +20,7 @@ RUN sed -i 's/\r$//' mvnw \
 
 COPY shared-contracts/src shared-contracts/src
 COPY shared-web/src shared-web/src
+COPY shared-outbox/src shared-outbox/src
 COPY player-service/src player-service/src
 
 RUN --mount=type=cache,target=/root/.m2 ./mvnw \
