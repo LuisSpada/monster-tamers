@@ -86,8 +86,20 @@ jobs:
           cache: maven
           cache-dependency-path: backend/**/pom.xml
 
-      - name: Make Maven Wrapper executable
-        run: chmod +x mvnw
+      - name: Cache Maven Wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-mvnw-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Prepare Maven Wrapper with retry
+        run: |
+          chmod +x mvnw
+          for attempt in 1 2 3 4 5; do
+            ./mvnw --version && break
+            echo "Maven Wrapper download failed (attempt $attempt/5), retrying..."
+            sleep $((attempt * 3))
+          done
 
       - name: Verify service and required modules
         env:
@@ -100,3 +112,52 @@ jobs:
           -am
           clean
           verify
+
+  security-scan:
+    name: Static & dependency security scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      - name: Cache Maven Wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-mvnw-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Prepare Maven Wrapper with retry
+        working-directory: backend
+        run: |
+          chmod +x mvnw
+          for attempt in 1 2 3 4 5; do
+            ./mvnw --version && break
+            echo "Maven Wrapper download failed (attempt $attempt/5), retrying..."
+            sleep $((attempt * 3))
+          done
+
+      - name: Run SpotBugs + FindSecBugs static analysis
+        working-directory: backend
+        run: |
+          chmod +x mvnw
+          ./mvnw --batch-mode --no-transfer-progress test-compile spotbugs:check
+
+      - name: Scan backend dependencies with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "backend"
+          scanners: "vuln,secret"
+          severity: "CRITICAL,HIGH"
+          ignore-unfixed: true
+          exit-code: "1"

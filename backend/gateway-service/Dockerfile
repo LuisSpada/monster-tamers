@@ -34,12 +34,14 @@ RUN find gateway-service/target \
     ! -name '*.original' \
     -exec cp {} /workspace/service.jar \;
 
-
-FROM eclipse-temurin:21-jre-alpine
+# added deterministic image handle to pin dependencies
+FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 
 WORKDIR /app
 
-RUN apk add --no-cache wget \
+# Patch lagging Alpine 3.24.4 base packages (busybox, openssl, sqlite-libs) until upstream Temurin rebuilds
+RUN apk upgrade --no-cache \
+    && apk add --no-cache wget \
     && addgroup -S app \
     && adduser -S -G app app
 

@@ -287,7 +287,7 @@ services:
   frontend:
     build: ../frontend
     ports:
-      - "3000:80"
+      - "3000:8080"
     volumes:
       - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
     depends_on:

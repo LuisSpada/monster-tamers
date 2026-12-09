@@ -298,21 +298,59 @@ private service network and configured TLS trust.
 
 ## STRIDE Threat Analysis
 
-### Element-to-STRIDE Applicability
+### STRIDE Walk-the-Diagram Matrix (Objects, Endpoints & Trust Boundaries)
 
-| DFD Element Type | Elements in Monster Tamers | Applicable STRIDE Letters |
+Legend: `T#` = threat recorded in the register below · `✓` = STRIDE letter applies to this element type (covered by listed threats / no separate threat) · `—` = letter does not apply to this DFD element type.
+
+#### 1. Objects (External Entities, Services, and Data Stores)
+
+| Object / Service | DFD Type | S | T | R | I | D | E |
+|---|---|---|---|---|---|---|---|
+| **Player Browser (`User`)** | External Entity | T1, T3 | — | T9, T10 | — | — | — |
+| **AI Coding Agents** | External Entity | ✓ | — | ✓ | T14 | — | — |
+| **Frontend (React / Nginx)** | Process | ✓ | T5, T19 | ✓ | T19 | T15 | ✓ |
+| **Gateway Service** | Process | T2 | T5 | T9 | T11 | T15 | T18 |
+| **Auth Service** | Process | T1, T2, T3 | T6 | T10 | T11, T12 | T15, T16 | T18 |
+| **Player Service** | Process | T4 | T6 | T9 | T11 | T16 | T17 |
+| **Monster Service** | Process | T4 | T6 | T9 | T11 | T16 | T17 |
+| **Encounter Service** | Process | T4 | T6 | T9 | T11 | T15 | T17 |
+| **Simulator Service** | Process | T4 | T6 | ✓ | T11 | T20 | T4 |
+| **Auth PostgreSQL (`AuthDB`)** | Data Store | — | T7, T21 | T10 | T13 | T15 | — |
+| **Player PostgreSQL (`PlayerDB`)** | Data Store | — | T7, T21 | T9 | T13 | T16 | — |
+| **Monster PostgreSQL (`MonsterDB`)** | Data Store | — | T7, T21 | T9 | T13 | T16 | — |
+| **Encounter PostgreSQL (`EncounterDB`)** | Data Store | — | T7, T21 | T9 | T13 | T15 | — |
+| **Secrets & TLS Keystores** | Data Store | — | T2, T8 | ✓ | T14 | ✓ | — |
+
+#### 2. Endpoints & Data Flows (Arrows 1–39)
+
+| Flow(s) | Endpoint / Channel | S | T | R | I | D | E |
+|---|---|---|---|---|---|---|---|
+| **Arrow 1** | Browser ↔ Frontend (`HTTPS` / Docker HTTP `3000:80`) | — | T5, T19 | — | T5, T19 | T15 | — |
+| **Arrows 2–3** | `POST /api/auth/login` | T1 | T5 | T10 | T11 | T15 | — |
+| **Arrows 4–7** | `POST /api/auth/registrations` & `/confirmation` | ✓ | T6 | T10 | T12 | T15 | — |
+| **Arrows 7a–7d** | `POST /api/auth/refresh` & `/logout` (`HttpOnly` cookie) | T3 | T19 | T10 | T11 | T15 | T18 |
+| **Arrows 8–15, 24–27** | Monster APIs (`/api/monsters/**`, `/team`, `/stat-points`) | T2 | T6 | T9 | T11 | T15 | T17, T18 |
+| **Arrows 16–21, 28–31** | Encounter & Battle APIs (`/api/encounters/**`, `/battles`) | T2 | T6 | T9 | T11 | T15 | T17, T18 |
+| **Arrows 22–23** | Player Progress API (`GET /api/players/me/progress`) | T2 | T5 | T9 | T11 | T15 | T17, T18 |
+| **Arrows 32–35b** | Internal Service APIs (`/internal/**` + Service JWT) | T4 | T4 | ✓ | T11 | T16, T20 | T4 |
+| **Arrows 36–39** | Service ↔ PostgreSQL (`JDBC`) | — | T7, T21 | — | T7, T13 | T15 | — |
+
+#### 3. Trust Boundaries (`TB1`–`TB5`)
+
+| Boundary | Crossing | Primary Threats |
 |---|---|---|
-| External Entity | Player Browser (`User`), AI Coding Agents | S, R |
-| Process | Frontend, Gateway, Auth, Player, Monster, Encounter, Simulator | S, T, R, I, D, E |
-| Data Store | Auth DB, Player DB, Monster DB, Encounter DB, Secrets/Keystores | T, R, I, D |
-| Data Flow | Arrows 1–39 (Browser ↔ Frontend ↔ Gateway ↔ Services ↔ DBs) | T, I, D |
+| **TB1** | Internet / User Device ↔ Frontend & Gateway | T1, T2, T3, T5, T9, T10, T15, T18, T19 |
+| **TB2** | Application Services ↔ PostgreSQL Databases | T7, T13, T21 |
+| **TB3** | Service-to-Service Internal TLS Network | T4, T16, T20 |
+| **TB4** | GitHub Repo & CI/CD Pipeline ↔ Runtime Containers | T8 |
+| **TB5** | Developer Workstation & Secrets ↔ AI Coding Agents | T14 |
 
 ### Threat Register
 
 | # | STRIDE | Where | Threat (Who does what to which asset) | Control | Test | Status |
 |---|---|---|---|---|---|---|
 | T1 | **S** (Spoofing) | Flow 2–3 (`POST /api/auth/login`, S4) | An attacker guesses a player's password to take over their account (`A1`, `A2`). | BCrypt password hashing (`SecurityConfig`), generic login failure responses, and per-email Bucket4j rate limiting (`LoginAttemptLimiter`). | `LoginServiceTest`, `LoginAttemptLimiterTest`, `AccountServiceTest` | **Partial** (rate limit is per-email only; distributed/multi-email credential stuffing is not rate-limited) |
-| T2 | **S** (Spoofing) | Flow 2, 4–6 (Gateway / Resource Servers, S5) | An attacker forges a JWT access token to impersonate another player (`A3`, `A4`). | HS256 JWT signature & expiration validation in `JwtSecurityAutoConfiguration` / `JwtDecoderFactory`; however `compose.yaml` falls back to a shared default `JWT_SECRET` (`change-me-development-only-jwt-secret`). | `JwtDecoderFactoryTest`, `JwtSecurityAutoConfigurationTest` | **Partial** (validation is tested, but default fallback secret in `compose.yaml` is a weak secret — tracked in `#182`) |
+| T2 | **S** (Spoofing) | Flow 2, 4–6 (Gateway / Resource Servers, S5) | An attacker forges a JWT access token to impersonate another player (`A3`, `A4`). | HS256 JWT signature & expiration validation (`JwtSecurityAutoConfiguration`, `JwtDecoderFactory`) using a per-installation 48-byte random Docker secret (`jwt_secret`, `infrastructure/runtime/jwt-secret.txt`), with the shared fallback secret removed (`#182`). | `JwtDecoderFactoryTest`, `JwtSecurityAutoConfigurationTest`, `infrastructure-ci.yml` | **Covered** |
 | T3 | **S** (Spoofing) | Flow 7a–7d (`POST /api/auth/refresh`, S18) | An attacker replays a stolen refresh token cookie to mint new access tokens (`A4`, `A17`). | Refresh tokens are `HttpOnly` + `SameSite=Strict`, stored as SHA-256 hashes, rotated on every use, and replay revokes the token family (`RefreshTokenService`). | `RefreshTokenServiceTest`, `RefreshSessionIntegrationTest` | **Covered** |
 | T4 | **S** (Spoofing) | Flow 32–35b (`/internal/**`, S9, S10) | A rogue caller or regular player invokes internal service endpoints (`POST /internal/players`, `/internal/battles`) to bypass game rules (`A5`, `A6`, `A8`). | Internal routes require a service JWT carrying `SCOPE_internal` (`JwtSecurityAutoConfiguration`, `ServiceTokenIssuer`, `ServiceTokenInterceptor`); services are not published on host ports. | `JwtSecurityAutoConfigurationTest`, `ServiceTokenIssuerTest`, `ServiceTokenInterceptorTest` | **Covered** |
 | T5 | **T** (Tampering) | Flow 1–2 (Browser ↔ Frontend ↔ Gateway, TB1, S1, S2) | A network attacker intercepts or modifies credentials, tokens, or API payloads in transit (`A2`, `A4`). | Gateway serves HTTPS/TLS (`compose.yaml`); however Frontend container publishes plain HTTP on host port `3000:80`. | `infrastructure-ci.yml` (TLS store validation & HTTPS gateway checks) | **Partial** (Gateway TLS is verified in CI, but Frontend container port `3000:80` is HTTP and no negative untrusted-cert test exists) |
@@ -329,15 +367,18 @@ private service network and configured TLS trust.
 | T16 | **D** (Denial of Service) | Flow 32–33 (Auth → Player → Monster onboarding, S9, A15) | Transient downtime of Player or Monster Service leaves newly confirmed accounts stuck in a broken/half-initialized state (`A5`, `A6`, `A15`). | Transactional outbox pattern (`shared-outbox`) retries cross-service onboarding calls safely until accepted. | `OutboxRelayIntegrationTest`, `RegistrationServiceIntegrationTest` | **Covered** |
 | T17 | **E** (Elevation of Privilege) | Flow 12–31 (Player, Monster, Encounter APIs, S6–S8) | An authenticated player accesses or modifies another player's profile, monsters, team, or battle history by guessing IDs (`A5`–`A9`). | Every service derives `accountId` from the verified JWT `sub` claim and enforces ownership checks on all queries/mutations. | `TeamServiceTest`, `MonsterControllerTest`, `EncounterControllerTest`, `PlayerSecurityIntegrationTest`, `infrastructure/tests/gameplay-smoke.sh` | **Covered** |
 | T18 | **E** (Elevation of Privilege) | Flow 2, 4–6 (Stolen Access Token, S5, A4) | An attacker who steals a valid JWT access token continues acting as the victim after logout (`A4`, `A6`–`A9`). | Short-lived stateless JWT access tokens + refresh token revocation on logout; no server-side access-token denylist. | `AccessTokenIssuerTest`, `RefreshSessionIntegrationTest` | **Partial** (token expiration & logout refresh revocation are tested; stolen access token remains valid until `exp`) |
+| T19 | **T / I** (Tampering / Info Disclosure) | Flow 1, 7a–7d (Frontend Browser & Session Cookies, TB1, S1, S18) | A malicious site triggers cross-site requests (CSRF) or injected script (XSS) to steal session cookies or act as a logged-in player (`A4`, `A17`). | Refresh cookie is `HttpOnly` + `SameSite=Strict` behind same-origin Nginx/Vite `/api` proxy; React escapes rendered text by default; strict Gateway CORS allowlist (`application.yml`). | `RefreshSessionIntegrationTest` (cookie flags), Frontend Vitest session tests | **Partial** (cookie flags and session flow are tested; no Content-Security-Policy header configured on Nginx yet) |
+| T20 | **D** (Denial of Service) | Flow 35 (`POST /internal/battles`, Simulator Service, S10, A15) | A degenerate monster matchup causes an infinite battle loop, hanging Simulator and Encounter threads (`A15`). | Deterministic simulation capped at `MAX_ROUNDS = 10` (`BattleService`) with unique-team validation and `SCOPE_internal` access control. | `BattleServiceTest`, `BattleControllerTest` | **Covered** |
+| T21 | **T / I** (Tampering / Info Disclosure) | Flow 36–39 (Services ↔ PostgreSQL, TB2, S11, A10) | Crafted user input injects SQL into persistence queries to read or modify arbitrary database rows (`A1`, `A5`–`A10`). | All services use Spring Data JPA parameterized queries and Flyway-managed schemas; no dynamic string-concatenated SQL. | `MonsterRepositoryTest`, `PlayerRepositoryTest`, `EncounterPersistenceTest`, `RegistrationServiceIntegrationTest` | **Covered** |
 
 ## Risk Rating & Decisions (GAP and Partial Rows)
 
-Covered rows (`T3`, `T4`, `T6`, `T11`, `T16`, `T17`, `T9` and `T10`) require no further action as long as their tests remain green in CI. Every `GAP` and `Partial` row is rated below on its **residual risk after existing controls**:
+Covered rows (`T2`, `T3`, `T4`, `T6`, `T9`, `T10`, `T11`, `T16`, `T17`, `T20`, `T21`) require no further action as long as their tests remain green in CI. Every `GAP` and `Partial` row (plus newly closed `T9`, `T10`, and `T2`) is rated below on its **residual risk after existing controls**:
 
 | Threat | Status | Likelihood | Impact | One-Line Reason | Decision |
 |---|---|---|---|---|---|
 | **T9, T10** (No security audit logs in Gateway & Auth) | **GAP → Covered** | **High → Low** | **High → Low** | Closed by `#149`: structured JSON audit logging in Gateway and Auth with `X-Correlation-Id` propagation, secret exclusion, and log-injection tests. | **Mitigated (`#149`):** Verified by `SecurityAuditLoggerTest`, `GatewayAuditFilterIntegrationTest`, and `AuthAuditLoggingIntegrationTest`. |
-| **T2** (Shared default `JWT_SECRET` fallback) | **Partial** | **High** | **High** | Anyone reading `compose.yaml` knows the default fallback signing secret and could forge tokens if an operator forgets to override it. | **Mitigate next (`#182`):** Generate a unique secret per installation and refuse to start with the example secret. |
+| **T2** (Shared default `JWT_SECRET` fallback) | **Partial → Covered** | **High → Low** | **High → Low** | Closed by `#182`: each installation generates its own 48-byte random `jwt_secret` Docker secret and the shared fallback was removed. | **Mitigated (`#182`):** Verified by `JwtDecoderFactoryTest`, `JwtSecurityAutoConfigurationTest`, and `infrastructure-ci.yml`. |
 | **T8** (No automated SAST / dependency / image scanning in CI) | **GAP** | **Medium** | **High** | Known CVEs in Maven/npm libraries or base images could ship unnoticed without automated CI scans. | **Mitigate next (`#144`):** Add dependency and container vulnerability scanning to GitHub Actions CI. |
 | **T15** (No global gateway rate limit; unbounded login bucket map) | **Partial** | **High** | **Medium** | Anyone with a script can flood registration or gameplay endpoints today, degrading availability; no data is lost. | **Accept for V1 / Mitigate later:** Revisit after audit logs (`#149`) and Locust load tests (`#129`) establish baseline traffic thresholds to tune gateway rate limits and bounded bucket eviction. |
 | **T5** (Frontend served over HTTP `3000:80`; no untrusted-cert test) | **Partial** | **Medium** | **High** | Gateway enforces HTTPS, but plain HTTP on the frontend port exposes initial page loads on untrusted networks. | **Mitigate / Transfer before production:** Keep local Docker dev on `3000:80`, terminate TLS at a reverse proxy/ingress in production, and add a negative untrusted-certificate check when hardening `infrastructure-ci.yml`. |
@@ -347,18 +388,15 @@ Covered rows (`T3`, `T4`, `T6`, `T11`, `T16`, `T17`, `T9` and `T10`) require no 
 | **T7** (Unencrypted JDBC + default dev DB passwords) | **GAP** | **Low** | **High** | Exploiting internal DB traffic requires a foothold already inside the isolated Docker network (`TB2`). | **Accept for local Docker Compose / Mitigate before production:** Enable PostgreSQL TLS (`sslmode=require`) and external secret injection before deploying outside a single-host Compose network. |
 | **T13** (Non-credential DB columns unencrypted at rest) | **Partial** | **Low** | **High** | Passwords (BCrypt) and refresh tokens (SHA-256) are hashed; reading other columns requires host/volume access. | **Transfer / Accept for V1:** Rely on encrypted host/cloud storage volumes in production; revisit if additional PII fields are added to the schema. |
 | **T14** (Secrets exposed to AI agent context or Git) | **Partial** | **Low** | **High** | `.gitignore` and CI guardrails prevent committing TLS keys, but local `.env` exposure depends on developer workflow. | **Accept with process control:** Never paste `.env`, keystores, or production credentials into AI prompts; revisit if team adds pre-commit secret scanning (e.g., `gitleaks`). |
+| **T19** (Frontend missing CSP header for defense-in-depth against XSS) | **Partial** | **Low** | **Medium** | React auto-escaping and `HttpOnly` + `SameSite=Strict` cookies already block most XSS/CSRF vectors; no user-generated HTML is rendered. | **Accept for V1:** Add a `Content-Security-Policy` header in Nginx before public internet deployment or if rich user text/HTML features are introduced. |
 
-### Why Close T9 & T10 (Security Audit Logging) First?
+### Closed Gaps & Residual Risk
 
-1. **Whole category uncovered:** Repudiation (`R`) is the only STRIDE category with zero controls and zero tests.
-2. **Enables visibility into other gaps:** Structured audit logs make credential stuffing (`T1`), endpoint flooding (`T15`), and unauthorized access attempts visible — which is needed before tuning rate limits.
-3. **Low risk to existing behavior:** Adding non-intrusive audit logging in `gateway-service` and `auth-service` does not alter any existing API contracts or gameplay flows.
-
-### Closed Top Gap & Residual Risk (`T9`, `T10` / `#149`)
-
-- **What was implemented:**
-  - `SecurityAuditLogger` (`shared-contracts`): emits single-line, ASCII-safe JSON records to the dedicated `"audit"` logger with UTC timestamp (`ts`), `event`, `user`, `resource`, `outcome`, `correlationId`, and extra facts; truncates fields to 64 characters and escapes control characters/newlines to prevent log forging.
-  - `GatewayAuditFilter` (`gateway-service`): generates/propagates `X-Correlation-Id` to downstream services and responses, logs every non-health request on completion, redacts `sub` on `401`, and never logs raw JWTs.
-  - `auth-service` controllers (`LoginController`, `RefreshController`, `LogoutController`, `RegistrationController`): log authentication and session outcomes linked by `X-Correlation-Id`, never logging passwords, tokens, cookies, or confirmation codes.
-- **Verification:** `SecurityAuditLoggerTest` (unit), `GatewayAuditFilterIntegrationTest` (integration), and `AuthAuditLoggingIntegrationTest` (integration). Removing any `SecurityAuditLogger.audit(...)` call causes the corresponding test to fail.
-- **Residual risk:** Audit lines are emitted to standard output via the `"audit"` logger so the application itself cannot edit past records; however, anyone with host or container-runtime access can still modify or discard local container logs. Before production deployment, ship container stdout logs to an external, append-only log collector (e.g. Loki, ELK, or cloud logging) that the application cannot modify.
+- **`T9`, `T10` (`#149` — Security Audit Logging):**
+  - **Implemented:** `SecurityAuditLogger` (`shared-contracts`), `GatewayAuditFilter` (`gateway-service`), and auth-event logging in `auth-service` (`LoginController`, `RefreshController`, `LogoutController`, `RegistrationController`) with `X-Correlation-Id` propagation.
+  - **Verification:** `SecurityAuditLoggerTest` (unit), `GatewayAuditFilterIntegrationTest` (integration), and `AuthAuditLoggingIntegrationTest` (integration). Removing any `SecurityAuditLogger.audit(...)` call causes the corresponding test to fail.
+  - **Residual risk:** Audit lines are emitted to standard output via the `"audit"` logger so the application itself cannot edit past records; however, anyone with host or container-runtime access can still modify or discard local container logs. Before production deployment, ship container stdout logs to an external, append-only log collector (e.g. Loki, ELK, or cloud logging).
+- **`T2` (`#182` — Per-Installation JWT Signing Secret):**
+  - **Implemented:** Removed the shared `change-me-development-only-jwt-secret` fallback from `compose.yaml` and `.env.example`; each installation generates a random 48-byte `jwt_secret` Docker secret (`infrastructure/runtime/jwt-secret.txt`, git-ignored).
+  - **Verification:** `JwtDecoderFactoryTest`, `JwtSecurityAutoConfigurationTest`, and `infrastructure-ci.yml`.
+  - **Residual risk:** Anyone with host filesystem access to `infrastructure/runtime/jwt-secret.txt` can read the signing key; in production, inject and rotate `jwt_secret` via an external secret manager (e.g. Vault, AWS Secrets Manager, or Kubernetes Secrets).

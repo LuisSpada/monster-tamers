@@ -1,17 +1,20 @@
 package com.monstertamers.gateway.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
+import ch.qos.logback.core.AppenderBase;
 import com.monstertamers.contracts.audit.SecurityAuditLogger;
 import com.monstertamers.gateway.GatewayServiceApplication;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -33,11 +36,13 @@ class GatewayAuditFilterIntegrationTest {
     private static final AtomicReference<String> RECEIVED_CORRELATION_ID = new AtomicReference<>();
     private static final HttpServer DOWNSTREAM_SERVER = createDownstreamServer();
 
-    @Value("${local.server.port}")
+        @Value("${local.server.port}")
     private int gatewayPort;
 
+    private static final Duration AUDIT_EVENT_TIMEOUT = Duration.ofSeconds(5);
+
     private Logger auditLogger;
-    private ListAppender<ILoggingEvent> appender;
+    private CapturingAuditAppender appender;
 
     @DynamicPropertySource
     static void gatewayProperties(DynamicPropertyRegistry registry) {
@@ -51,7 +56,7 @@ class GatewayAuditFilterIntegrationTest {
     void setUp() {
         RECEIVED_CORRELATION_ID.set(null);
         auditLogger = (Logger) LoggerFactory.getLogger(SecurityAuditLogger.LOGGER_NAME);
-        appender = new ListAppender<>();
+        appender = new CapturingAuditAppender();
         appender.start();
         auditLogger.addAppender(appender);
     }
@@ -68,7 +73,8 @@ class GatewayAuditFilterIntegrationTest {
     }
 
     @Test
-    void recordsForbiddenRequestWithActorAndPropagatesCorrelationIdWithoutLeakingToken() {
+    void recordsForbiddenRequestWithActorAndPropagatesCorrelationIdWithoutLeakingToken()
+            throws InterruptedException {
         String fakeJwt = createUnsignedJwtWithSub("player-77");
 
         WebTestClient client = WebTestClient.bindToServer()
@@ -88,8 +94,10 @@ class GatewayAuditFilterIntegrationTest {
         assertThat(responseCorrelationId).isNotBlank();
         assertThat(RECEIVED_CORRELATION_ID.get()).isEqualTo(responseCorrelationId);
 
-        assertThat(appender.list).hasSize(1);
-        String line = appender.list.getFirst().getFormattedMessage();
+        ILoggingEvent event = appender.awaitEvent(AUDIT_EVENT_TIMEOUT);
+        assertThat(event).isNotNull();
+        assertThat(appender.events).isEmpty();
+        String line = event.getFormattedMessage();
         assertThat(line)
                 .contains("\"event\":\"request\"")
                 .contains("\"user\":\"player-77\"")
@@ -102,7 +110,7 @@ class GatewayAuditFilterIntegrationTest {
     }
 
     @Test
-    void doesNotTrustSubjectFromRejectedUnauthorizedToken() {
+    void doesNotTrustSubjectFromRejectedUnauthorizedToken() throws InterruptedException {
         String forgedJwt = createUnsignedJwtWithSub("spoofed-admin");
 
         WebTestClient client = WebTestClient.bindToServer()
@@ -115,8 +123,10 @@ class GatewayAuditFilterIntegrationTest {
                 .exchange()
                 .expectStatus().isUnauthorized();
 
-        assertThat(appender.list).hasSize(1);
-        String line = appender.list.getFirst().getFormattedMessage();
+        ILoggingEvent event = appender.awaitEvent(AUDIT_EVENT_TIMEOUT);
+        assertThat(event).isNotNull();
+        assertThat(appender.events).isEmpty();
+        String line = event.getFormattedMessage();
         assertThat(line)
                 .contains("\"user\":\"-\"")
                 .contains("\"outcome\":\"denied\"")
@@ -136,7 +146,7 @@ class GatewayAuditFilterIntegrationTest {
                 .exchange()
                 .expectStatus().isOk();
 
-        assertThat(appender.list).isEmpty();
+        assertThat(appender.events).isEmpty();
     }
 
     private static String createUnsignedJwtWithSub(String sub) {
@@ -170,6 +180,20 @@ class GatewayAuditFilterIntegrationTest {
             return server;
         } catch (IOException exception) {
             throw new ExceptionInInitializerError(exception);
+        }
+    }
+
+    private static final class CapturingAuditAppender extends AppenderBase<ILoggingEvent> {
+
+        private final BlockingQueue<ILoggingEvent> events = new LinkedBlockingQueue<>();
+
+        @Override
+        protected void append(ILoggingEvent eventObject) {
+            events.add(eventObject);
+        }
+
+        private ILoggingEvent awaitEvent(Duration timeout) throws InterruptedException {
+            return events.poll(timeout.toMillis(), TimeUnit.MILLISECONDS);
         }
     }
 }
