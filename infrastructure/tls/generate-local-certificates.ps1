@@ -22,7 +22,11 @@ $services = @(
     "player-service",
     "monster-service",
     "encounter-service",
-    "simulator-service"
+    "simulator-service",
+    "postgres",
+    "player-postgres",
+    "monster-postgres",
+    "encounter-postgres"
 )
 
 function Assert-Command {
