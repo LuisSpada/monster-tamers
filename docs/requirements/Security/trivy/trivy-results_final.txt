@@ -1,0 +1,158 @@
+==================== backend-gateway-service ====================
+2026-12-09T11:57:47+01:00	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] Secret scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-09T11:57:47+01:00	INFO	[secret] Please see https://trivy.dev/docs/v0.76/guide/scanner/secret#recommendation for faster secret detection
+2026-12-09T11:57:47+01:00	INFO	Detected OS	family="alpine" version="3.24.4"
+2026-12-09T11:57:47+01:00	INFO	[alpine] Detecting vulnerabilities...	os_version="3.24" repository="3.24" pkg_num=75
+2026-12-09T11:57:47+01:00	INFO	Number of language-specific files	num=1
+2026-12-09T11:57:47+01:00	INFO	[jar] Detecting vulnerabilities...
+
+Report Summary
+
+┌─────────────────────────────────────────┬────────┬─────────────────┬─────────┐
+│                 Target                  │  Type  │ Vulnerabilities │ Secrets │
+├─────────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ backend-gateway-service (alpine 3.24.4) │ alpine │        0        │    -    │
+├─────────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ app/service.jar                         │  jar   │        0        │    -    │
+└─────────────────────────────────────────┴────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+==================== backend-auth-service ====================
+2026-12-09T11:57:47+01:00	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] Secret scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-09T11:57:47+01:00	INFO	[secret] Please see https://trivy.dev/docs/v0.76/guide/scanner/secret#recommendation for faster secret detection
+2026-12-09T11:57:47+01:00	INFO	Detected OS	family="alpine" version="3.24.4"
+2026-12-09T11:57:47+01:00	INFO	[alpine] Detecting vulnerabilities...	os_version="3.24" repository="3.24" pkg_num=75
+2026-12-09T11:57:47+01:00	INFO	Number of language-specific files	num=1
+2026-12-09T11:57:47+01:00	INFO	[jar] Detecting vulnerabilities...
+
+Report Summary
+
+┌──────────────────────────────────────┬────────┬─────────────────┬─────────┐
+│                Target                │  Type  │ Vulnerabilities │ Secrets │
+├──────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ backend-auth-service (alpine 3.24.4) │ alpine │        0        │    -    │
+├──────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ app/service.jar                      │  jar   │        0        │    -    │
+└──────────────────────────────────────┴────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+==================== backend-player-service ====================
+2026-12-09T11:57:47+01:00	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] Secret scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-09T11:57:47+01:00	INFO	[secret] Please see https://trivy.dev/docs/v0.76/guide/scanner/secret#recommendation for faster secret detection
+2026-12-09T11:57:47+01:00	INFO	Detected OS	family="alpine" version="3.24.4"
+2026-12-09T11:57:47+01:00	INFO	[alpine] Detecting vulnerabilities...	os_version="3.24" repository="3.24" pkg_num=75
+2026-12-09T11:57:47+01:00	INFO	Number of language-specific files	num=1
+2026-12-09T11:57:47+01:00	INFO	[jar] Detecting vulnerabilities...
+
+Report Summary
+
+┌────────────────────────────────────────┬────────┬─────────────────┬─────────┐
+│                 Target                 │  Type  │ Vulnerabilities │ Secrets │
+├────────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ backend-player-service (alpine 3.24.4) │ alpine │        0        │    -    │
+├────────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ app/service.jar                        │  jar   │        0        │    -    │
+└────────────────────────────────────────┴────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+==================== backend-monster-service ====================
+2026-12-09T11:57:47+01:00	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] Secret scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-09T11:57:47+01:00	INFO	[secret] Please see https://trivy.dev/docs/v0.76/guide/scanner/secret#recommendation for faster secret detection
+2026-12-09T11:57:47+01:00	INFO	Detected OS	family="alpine" version="3.24.4"
+2026-12-09T11:57:47+01:00	INFO	[alpine] Detecting vulnerabilities...	os_version="3.24" repository="3.24" pkg_num=75
+2026-12-09T11:57:47+01:00	INFO	Number of language-specific files	num=1
+2026-12-09T11:57:47+01:00	INFO	[jar] Detecting vulnerabilities...
+
+Report Summary
+
+┌─────────────────────────────────────────┬────────┬─────────────────┬─────────┐
+│                 Target                  │  Type  │ Vulnerabilities │ Secrets │
+├─────────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ backend-monster-service (alpine 3.24.4) │ alpine │        0        │    -    │
+├─────────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ app/service.jar                         │  jar   │        0        │    -    │
+└─────────────────────────────────────────┴────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+==================== backend-encounter-service ====================
+2026-12-09T11:57:47+01:00	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] Secret scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-09T11:57:47+01:00	INFO	[secret] Please see https://trivy.dev/docs/v0.76/guide/scanner/secret#recommendation for faster secret detection
+2026-12-09T11:57:47+01:00	INFO	Detected OS	family="alpine" version="3.24.4"
+2026-12-09T11:57:47+01:00	INFO	[alpine] Detecting vulnerabilities...	os_version="3.24" repository="3.24" pkg_num=75
+2026-12-09T11:57:47+01:00	INFO	Number of language-specific files	num=1
+2026-12-09T11:57:47+01:00	INFO	[jar] Detecting vulnerabilities...
+
+Report Summary
+
+┌───────────────────────────────────────────┬────────┬─────────────────┬─────────┐
+│                  Target                   │  Type  │ Vulnerabilities │ Secrets │
+├───────────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ backend-encounter-service (alpine 3.24.4) │ alpine │        0        │    -    │
+├───────────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ app/service.jar                           │  jar   │        0        │    -    │
+└───────────────────────────────────────────┴────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+==================== backend-simulator-service ====================
+2026-12-09T11:57:47+01:00	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] Secret scanning is enabled
+2026-12-09T11:57:47+01:00	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-09T11:57:47+01:00	INFO	[secret] Please see https://trivy.dev/docs/v0.76/guide/scanner/secret#recommendation for faster secret detection
+2026-12-09T11:57:47+01:00	INFO	Detected OS	family="alpine" version="3.24.4"
+2026-12-09T11:57:47+01:00	INFO	[alpine] Detecting vulnerabilities...	os_version="3.24" repository="3.24" pkg_num=75
+2026-12-09T11:57:47+01:00	INFO	Number of language-specific files	num=1
+2026-12-09T11:57:47+01:00	INFO	[jar] Detecting vulnerabilities...
+
+Report Summary
+
+┌───────────────────────────────────────────┬────────┬─────────────────┬─────────┐
+│                  Target                   │  Type  │ Vulnerabilities │ Secrets │
+├───────────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ backend-simulator-service (alpine 3.24.4) │ alpine │        0        │    -    │
+├───────────────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ app/service.jar                           │  jar   │        0        │    -    │
+└───────────────────────────────────────────┴────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+==================== backend-frontend-service ====================
+
+2026-12-09T11:59:16+01:00       INFO    [vuln] Vulnerability scanning is enabled
+2026-12-09T11:59:16+01:00       INFO    [secret] Secret scanning is enabled
+2026-12-09T11:59:16+01:00       INFO    [secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-09T11:59:16+01:00       INFO    [secret] Please see https://trivy.dev/docs/v0.76/guide/scanner/secret#recommendation for faster secret detection
+2026-12-09T11:59:16+01:00       INFO    Detected OS     family="alpine" version="3.24.2"
+2026-12-09T11:59:16+01:00       INFO    [alpine] Detecting vulnerabilities...   os_version="3.24" repository="3.24" pkg_num=21
+2026-12-09T11:59:16+01:00       INFO    Number of language-specific files       num=0
+
+Report Summary
+
+┌──────────────────────────────────┬────────┬─────────────────┬─────────┐
+│              Target              │  Type  │ Vulnerabilities │ Secrets │
+├──────────────────────────────────┼────────┼─────────────────┼─────────┤
+│ backend-frontend (alpine 3.24.2) │ alpine │        0        │    -    │
+└──────────────────────────────────┴────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
