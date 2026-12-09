@@ -86,8 +86,20 @@ jobs:
           cache: maven
           cache-dependency-path: backend/**/pom.xml
 
-      - name: Make Maven Wrapper executable
-        run: chmod +x mvnw
+      - name: Cache Maven Wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-mvnw-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Prepare Maven Wrapper with retry
+        run: |
+          chmod +x mvnw
+          for attempt in 1 2 3 4 5; do
+            ./mvnw --version && break
+            echo "Maven Wrapper download failed (attempt $attempt/5), retrying..."
+            sleep $((attempt * 3))
+          done
 
       - name: Verify service and required modules
         env:
