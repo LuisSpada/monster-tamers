@@ -98,6 +98,17 @@ jobs:
           openssl rand -base64 48 | tr -d '\n' > infrastructure/runtime/jwt-secret.txt
           chmod 644 infrastructure/runtime/jwt-secret.txt
 
+      - name: Generate temporary DB password secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p infrastructure/runtime/db-passwords
+          for db in auth player monster encounter; do
+            openssl rand -base64 32 | tr -d '\n' > "infrastructure/runtime/db-passwords/${db}.txt"
+            chmod 644 "infrastructure/runtime/db-passwords/${db}.txt"
+          done
+
       - name: Validate generated TLS stores
         shell: bash
         run: |
@@ -122,7 +133,11 @@ jobs:
             player-service \
             monster-service \
             encounter-service \
-            simulator-service
+            simulator-service \
+            postgres \
+            player-postgres \
+            monster-postgres \
+            encounter-postgres
           do
             echo "Validating $service"
 
@@ -164,10 +179,13 @@ jobs:
           git check-ignore \
             infrastructure/runtime/tls/gateway-service/server.p12
 
+          git check-ignore \
+            infrastructure/runtime/db-passwords/auth.txt
+
           if git ls-files |
-            grep -E 'runtime/tls|\.p12$|\.key$|tls-password'
+            grep -E 'runtime/tls|runtime/db-passwords|\.p12$|\.key$|tls-password'
           then
-            echo "Generated TLS material must not be tracked."
+            echo "Generated TLS or DB secret material must not be tracked."
             exit 1
           fi
 
@@ -420,6 +438,35 @@ jobs:
             echo "Frontend HTTPS unexpectedly succeeded without trusting the local CA."
             exit 1
           fi
+
+      - name: Verify PostgreSQL TLS is enabled
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for pair in \
+            "postgres:monster_tamers_auth" \
+            "player-postgres:monster_tamers_player" \
+            "monster-postgres:monster_tamers_monster" \
+            "encounter-postgres:monster_tamers_encounter"
+          do
+            svc="${pair%%:*}"
+            db="${pair#*:}"
+
+            ssl_status="$(
+              docker compose -f backend/compose.yaml exec -T "$svc" \
+                psql -U "$db" -d "$db" -tAc "SHOW ssl;"
+            )"
+            echo "$svc ssl=$ssl_status"
+            test "$ssl_status" = "on"
+
+            ssl_conns="$(
+              docker compose -f backend/compose.yaml exec -T "$svc" \
+                psql -U "$db" -d "$db" -tAc "SELECT count(*) FROM pg_stat_ssl WHERE ssl = true;"
+            )"
+            echo "$svc active_ssl_connections=$ssl_conns"
+            test "$ssl_conns" -ge 1
+          done
 
       - name: Verify container health
         shell: bash
