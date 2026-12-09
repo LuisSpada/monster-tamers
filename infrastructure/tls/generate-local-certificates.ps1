@@ -16,6 +16,7 @@ $outputRoot = Join-Path `
     "infrastructure\runtime\tls"
 
 $services = @(
+    "frontend",
     "gateway-service",
     "auth-service",
     "player-service",

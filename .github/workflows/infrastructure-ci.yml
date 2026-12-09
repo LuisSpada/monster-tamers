@@ -72,6 +72,8 @@ jobs:
             \( -name "server.p12" -o -name "server.crt" \) \
             -exec chmod 644 {} \;
 
+          chmod 644 infrastructure/runtime/tls/frontend/server.key
+
           echo "TLS directory permissions:"
 
           find infrastructure/runtime/tls \
@@ -114,6 +116,7 @@ jobs:
             -storepass "$password"
 
           for service in \
+            frontend \
             gateway-service \
             auth-service \
             player-service \
@@ -234,6 +237,25 @@ jobs:
               echo "All Simulator TLS mounts are readable."
             '
 
+          docker compose \
+            -f backend/compose.yaml \
+            run \
+            --rm \
+            --no-deps \
+            --entrypoint sh \
+            frontend \
+            -c '
+              echo "Frontend container user:"
+              id
+              test "$(id -u)" -ne 0
+
+              test -r /run/tls/server.crt
+              test -r /run/tls/server.key
+              test -r /run/tls/ca.crt
+
+              echo "Frontend runs as non-root and all TLS mounts are readable."
+            '
+
       - name: Start HTTPS stack
         id: compose-up
         continue-on-error: true
@@ -325,6 +347,30 @@ jobs:
         shell: bash
         run: ./infrastructure/tests/gameplay-smoke.sh
 
+      - name: Verify Frontend HTTPS and security headers
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          headers="$(
+            curl \
+              --fail \
+              --show-error \
+              --silent \
+              --retry 15 \
+              --retry-delay 2 \
+              --retry-all-errors \
+              --cacert infrastructure/runtime/tls/ca.crt \
+              --dump-header - \
+              --output /dev/null \
+              https://localhost:3000/
+          )"
+
+          echo "$headers"
+          echo "$headers" | grep -qi '^content-security-policy:.*script-src'
+          echo "$headers" | grep -qi '^x-content-type-options:[[:space:]]*nosniff'
+          echo "$headers" | grep -qi '^x-frame-options:[[:space:]]*DENY'
+
       - name: Verify plaintext HTTP is rejected
         shell: bash
         run: |
@@ -339,12 +385,49 @@ jobs:
             exit 1
           fi
 
+          if curl \
+            --fail \
+            --silent \
+            --max-time 5 \
+            http://localhost:3000/ \
+            > /dev/null 2>&1
+          then
+            echo "Frontend unexpectedly accepted plaintext HTTP."
+            exit 1
+          fi
+
+      - name: Verify untrusted TLS certificates are rejected
+        shell: bash
+        run: |
+          if curl \
+            --fail \
+            --silent \
+            --max-time 5 \
+            https://localhost:8080/actuator/health \
+            > /dev/null 2>&1
+          then
+            echo "Gateway HTTPS unexpectedly succeeded without trusting the local CA."
+            exit 1
+          fi
+
+          if curl \
+            --fail \
+            --silent \
+            --max-time 5 \
+            https://localhost:3000/ \
+            > /dev/null 2>&1
+          then
+            echo "Frontend HTTPS unexpectedly succeeded without trusting the local CA."
+            exit 1
+          fi
+
       - name: Verify container health
         shell: bash
         run: |
           set -euo pipefail
 
           services=(
+            frontend
             gateway-service
             auth-service
             player-service
