@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class RefreshTokenCookieHelper {
+
+    private static final Pattern SAFE_TOKEN_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{16,128}$");
 
     private final RefreshTokenProperties properties;
 
@@ -47,7 +50,7 @@ public class RefreshTokenCookieHelper {
         return Arrays.stream(cookies)
                 .filter(c -> cookieName.equals(c.getName()))
                 .map(Cookie::getValue)
-                .filter(v -> v != null && !v.isBlank())
+                .filter(v -> v != null && SAFE_TOKEN_PATTERN.matcher(v).matches())
                 .findFirst();
     }
 }
