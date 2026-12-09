@@ -432,6 +432,8 @@ overridden with the `TLS_PASSWORD` environment variable.
 `tls-init` also generates a random JWT signing secret for this installation in
 `infrastructure/runtime/jwt-secret.txt`. The services do not start without it.
 
+Note that `tls-init` also generates `infrastructure/runtime/email-encryption-key.txt` and `infrastructure/runtime/db-passwords/{auth,player,monster,encounter}.txt`.
+
 The generated certificates, private keys, keystores and password file are
 stored under:
 
@@ -443,14 +445,14 @@ This directory is ignored by Git and must never be committed.
 
 #### If certificates already exist and must be replaced:
 
-Delete `infrastructure/runtime/tls/` and run the command again.
+Run docker compose -f backend/compose.yaml down, delete infrastructure/runtime/tls/, and run the command again.
 
 The first start builds all images and may take several minutes.
 
 ### 3. Open the application
 
 ```text
-http://localhost:3000
+https://localhost:3000
 ```
 
 ## Frontend development
@@ -480,6 +482,10 @@ on linux:
 sudo cp infrastructure/runtime/tls/ca.crt /usr/local/share/ca-certificates/monster-tamers-ca.crt
 sudo update-ca-certificates
 ```
+
+After, if you are on Firefox (all OSs'):
+
+import `infrastructure/runtime/tls/ca.crt` under `about:preferences#privacy` → **Certificates → View Certificates → Authorities**, then fully quit and reopen Firefox (see [infrastructure/tls/README.md](infrastructure/tls/README.md#trusting-the-local-ca-in-browsers-httpslocalhost3000) for `SEC_ERROR_BAD_SIGNATURE` troubleshooting).
 
 #### Confirm that the certificate was installed:
 
@@ -586,7 +592,7 @@ Open `http://localhost:5173` and keep the frontend terminal running.
 
 ## Register an account
 
-1. Open `http://localhost:3000`.
+1. Open `https://localhost:3000`.
 2. Select **Create account**.
 3. Enter an email address and password.
 4. Open another PowerShell terminal.
@@ -612,7 +618,7 @@ in the [API example](docs/api-example.md).
 
 | Component | Address |
 |---|---|
-| Frontend | `http://localhost:3000` |
+| Frontend | `https://localhost:3000` |
 | Frontend development server | `http://localhost:5173` |
 | HTTPS Gateway | `https://localhost:8080` |
 | API base URL | `https://localhost:8080/api` |

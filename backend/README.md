@@ -48,7 +48,7 @@ Each service exposes `/actuator/health` and `/actuator/info`.
 
 | Service | Port | Docker protocol | Host exposed |
 |---|---:|---|---|
-| Frontend (Nginx) | 80 → 3000 | HTTP (proxies `/api/` via HTTPS) | `http://localhost:3000` |
+| Frontend (Nginx) | 8080 → 3000 | HTTPS (non-root, proxies `/api/` via HTTPS) | `https://localhost:3000` |
 | Gateway Service | 8080 | HTTPS | `https://localhost:8080` |
 | Auth Service | 8081 | HTTPS | No (private network) |
 | Player Service | 8082 | HTTPS | No (private network) |
@@ -65,14 +65,15 @@ available only on the private `backend` Docker network.
 The local Compose stack requires a private development certificate authority
 and one certificate for each application service.
 
-`tls-init` creates:
+  `tls-init` creates:
 
-- one local development CA (`ca.crt` / `ca.key`)
-- one PKCS#12 server keystore per service (`<service>/server.p12`)
-- one shared PKCS#12 truststore (`truststore.p12`)
-- one local TLS password file (`tls-password.txt`)
-- one random JWT signing secret for this installation
-  (`infrastructure/runtime/jwt-secret.txt`)
+  - one local development CA (`ca.crt` / `ca.key`)
+  - one CA-signed certificate & PKCS#12 keystore per service and PostgreSQL container
+  - one shared PKCS#12 truststore (`truststore.p12`)
+  - one local TLS password file (`tls-password.txt`)
+  - one random JWT signing secret (`infrastructure/runtime/jwt-secret.txt`)
+  - one random AES-256-GCM email encryption key (`infrastructure/runtime/email-encryption-key.txt`)
+  - four random per-DB password files (`infrastructure/runtime/db-passwords/{auth,player,monster,encounter}.txt`)
 
 Generated material is written to:
 

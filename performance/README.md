@@ -28,6 +28,17 @@ the Auth Service log, so accounts are created before the run.
 From the repository root, with the application started as described in the
 [Quick start](../README.md#quick-start):
 
+> **Note (Gateway rate limiting):** `gateway-service` enforces a per-IP rate
+> limit (`120 req/min` by default). Because `create-accounts.sh` and Locust send
+> high request volumes from a single IP, temporarily disable (or raise) the
+> Gateway rate limit before running load tests:
+>
+> ```bash
+> GATEWAY_RATE_LIMIT_ENABLED=false docker compose -f backend/compose.yaml up -d gateway-service
+> ```
+>
+> Re-enable it afterward with `docker compose -f backend/compose.yaml up -d gateway-service`.
+
 1. Create the test accounts (bash, curl and jq; on Windows use Git Bash or WSL):
 
 ```bash
