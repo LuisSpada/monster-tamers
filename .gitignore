@@ -87,6 +87,7 @@ vite.config.d.ts
 /infrastructure/runtime/tls/
 /infrastructure/runtime/jwt-secret.txt
 /infrastructure/runtime/db-passwords/
+/infrastructure/runtime/email-encryption-key.txt
 *.p12
 *.pfx
 *.jks

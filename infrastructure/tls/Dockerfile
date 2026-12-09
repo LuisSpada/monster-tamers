@@ -6,7 +6,8 @@ CMD (test -f infrastructure/runtime/tls/tls-password.txt || pwsh infrastructure/
     && chmod 644 infrastructure/runtime/tls/ca.crt infrastructure/runtime/tls/truststore.p12 infrastructure/runtime/tls/tls-password.txt infrastructure/runtime/tls/frontend/server.key \
     && (test -f infrastructure/runtime/jwt-secret.txt || openssl rand -base64 48 | tr -d "\n" > infrastructure/runtime/jwt-secret.txt) \
     && mkdir -p infrastructure/runtime/db-passwords \
-    && for db in auth player monster encounter; do \
+        && for db in auth player monster encounter; do \
          f="infrastructure/runtime/db-passwords/${db}.txt"; \
          test -f "$f" || (openssl rand -base64 32 | tr -d "\n" > "$f" && chmod 644 "$f"); \
-       done
+       done \
+    && (test -f infrastructure/runtime/email-encryption-key.txt || (openssl rand -base64 32 | tr -d "\n" > infrastructure/runtime/email-encryption-key.txt && chmod 644 infrastructure/runtime/email-encryption-key.txt))

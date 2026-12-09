@@ -93,6 +93,7 @@ services:
       - tls_password
       - jwt_secret
       - auth_db_password
+      - email_encryption_key
     depends_on:
       postgres:
         condition: service_healthy
@@ -493,3 +494,5 @@ secrets:
     file: ../infrastructure/runtime/db-passwords/monster.txt
   encounter_db_password:
     file: ../infrastructure/runtime/db-passwords/encounter.txt
+  email_encryption_key:
+    file: ../infrastructure/runtime/email-encryption-key.txt

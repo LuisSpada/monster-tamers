@@ -1,6 +1,7 @@
 package com.monstertamers.auth.internal.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -8,6 +9,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+
+import com.monstertamers.auth.internal.persistence.EmailEncryptionConverter;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -22,7 +26,8 @@ public class Account {
     @Column(name = "id", nullable = false)
     private UUID id;
 
-    @Column(name = "email", nullable = false)
+    @Convert(converter = EmailEncryptionConverter.class)
+    @Column(name = "email", nullable = false, length = 512)
     private String email;
 
     @Column(name = "password", nullable = false)

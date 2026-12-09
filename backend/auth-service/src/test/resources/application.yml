@@ -18,6 +18,9 @@ app:
   jwt:
     secret: test-secret-at-least-32-bytes-long
     access-token-ttl: 15m
+
+  crypto:
+    email-key: test-email-encryption-key-at-least-32-bytes
   
   refresh-token:
     ttl: 30d
