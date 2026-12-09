@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
@@ -17,20 +18,24 @@ public record BattleRequest(
 
         @NotEmpty
         @Size(min = 1, max = 3)
-        List<@Valid MonsterInput> team
+        List<@NotNull @Valid MonsterInput> team
 ) {
+
+    public static final String MONSTER_CLASS_PATTERN = "^(Fighter|Guardian|Shaman|Trickster)$";
 
     public record EncounterInput(
             @NotNull
             UUID id,
 
             @NotBlank
+            @Size(max = 100)
             String name,
 
             boolean finalBoss,
 
             @NotEmpty
-            List<@Valid OpponentInput> opponents
+            @Size(min = 1, max = 10)
+            List<@NotNull @Valid OpponentInput> opponents
     ) {
     }
 
@@ -39,9 +44,11 @@ public record BattleRequest(
             UUID id,
 
             @NotBlank
+            @Size(max = 100)
             String name,
 
             @NotBlank
+            @Pattern(regexp = MONSTER_CLASS_PATTERN)
             String monsterClass,
 
             @Min(1)
@@ -58,9 +65,11 @@ public record BattleRequest(
             UUID id,
 
             @NotBlank
+            @Size(max = 100)
             String name,
 
             @NotBlank
+            @Pattern(regexp = MONSTER_CLASS_PATTERN)
             String monsterClass,
 
             @Min(1)

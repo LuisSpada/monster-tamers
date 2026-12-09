@@ -69,4 +69,4 @@ HEALTHCHECK \
         --spider \
         "https://127.0.0.1:${SERVER_PORT}/actuator/health" \
         || exit 1
-ENTRYPOINT ["sh", "-c", "if [ ! -f /run/secrets/jwt_secret ]; then echo 'Missing JWT secret' >&2; exit 1; fi; export JWT_SECRET=\"$(cat /run/secrets/jwt_secret)\"; if [ -f /run/secrets/tls_password ]; then export SERVER_SSL_KEY_STORE_PASSWORD=\"$(cat /run/secrets/tls_password)\"; fi; exec java -Dserver.port=\"$SERVER_PORT\" -jar /app/service.jar"]
+ENTRYPOINT ["sh", "-c", "if [ ! -f /run/secrets/jwt_secret ]; then echo 'Missing JWT secret' >&2; exit 1; fi; export JWT_SECRET=\"$(cat /run/secrets/jwt_secret)\"; if [ ! -f /run/secrets/monster_db_password ]; then echo 'Missing monster DB password secret' >&2; exit 1; fi; export MONSTER_DATABASE_PASSWORD=\"$(cat /run/secrets/monster_db_password)\"; if [ -f /run/secrets/tls_password ]; then export SERVER_SSL_KEY_STORE_PASSWORD=\"$(cat /run/secrets/tls_password)\"; fi; exec java -Dserver.port=\"$SERVER_PORT\" -jar /app/service.jar"]

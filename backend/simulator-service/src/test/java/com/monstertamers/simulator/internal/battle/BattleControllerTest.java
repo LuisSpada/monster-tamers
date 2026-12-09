@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Validator;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -309,6 +310,114 @@ class BattleControllerTest {
                 battleService,
                 never()
         ).simulate(any());
+    }
+    
+    @Test
+    void rejectsUnknownMonsterClass()
+            throws Exception {
+        BattleRequest.MonsterInput invalidClassMonster =
+                new BattleRequest.MonsterInput(
+                        MONSTER_ID,
+                        "Fierce Fox",
+                        "DragonLord",
+                        1,
+                        validMonster().stats()
+                );
+
+        BattleRequest request =
+                new BattleRequest(
+                        validEncounter(),
+                        List.of(invalidClassMonster)
+                );
+
+        mockMvc.perform(
+                        post("/internal/battles")
+                                .contentType("application/json")
+                                .content(objectMapper.writeValueAsString(request))
+                )
+                .andExpect(status().isBadRequest());
+
+        verify(battleService, never()).simulate(any());
+    }
+
+    @Test
+    void rejectsOversizedName()
+            throws Exception {
+        BattleRequest.MonsterInput oversizedNameMonster =
+                new BattleRequest.MonsterInput(
+                        MONSTER_ID,
+                        "a".repeat(101),
+                        "Fighter",
+                        1,
+                        validMonster().stats()
+                );
+
+        BattleRequest request =
+                new BattleRequest(
+                        validEncounter(),
+                        List.of(oversizedNameMonster)
+                );
+
+        mockMvc.perform(
+                        post("/internal/battles")
+                                .contentType("application/json")
+                                .content(objectMapper.writeValueAsString(request))
+                )
+                .andExpect(status().isBadRequest());
+
+        verify(battleService, never()).simulate(any());
+    }
+
+    @Test
+    void rejectsMoreThanTenOpponents()
+            throws Exception {
+        List<BattleRequest.OpponentInput> tooManyOpponents =
+                Collections.nCopies(
+                        11,
+                        new BattleRequest.OpponentInput(OPPONENT_ID, "Meadow Pup", "Fighter", 1)
+                );
+
+        BattleRequest request =
+                new BattleRequest(
+                        new BattleRequest.EncounterInput(ENCOUNTER_ID, "Swarm", false, tooManyOpponents),
+                        List.of(validMonster())
+                );
+
+        mockMvc.perform(
+                        post("/internal/battles")
+                                .contentType("application/json")
+                                .content(objectMapper.writeValueAsString(request))
+                )
+                .andExpect(status().isBadRequest());
+
+        verify(battleService, never()).simulate(any());
+    }
+
+    @Test
+    void rejectsNullTeamElement()
+            throws Exception {
+        String request = """
+                {
+                  "encounter": {
+                    "id": "%s",
+                    "name": "Meadow Scouts",
+                    "finalBoss": false,
+                    "opponents": [
+                      { "id": "%s", "name": "Meadow Pup", "monsterClass": "Fighter", "level": 1 }
+                    ]
+                  },
+                  "team": [null]
+                }
+                """.formatted(ENCOUNTER_ID, OPPONENT_ID);
+
+        mockMvc.perform(
+                        post("/internal/battles")
+                                .contentType("application/json")
+                                .content(request)
+                )
+                .andExpect(status().isBadRequest());
+
+        verify(battleService, never()).simulate(any());
     }
 
     private BattleRequest validRequest() {

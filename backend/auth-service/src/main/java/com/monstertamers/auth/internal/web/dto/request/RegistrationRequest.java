@@ -11,6 +11,7 @@ public record RegistrationRequest(
 
         @NotBlank
         @Email
+        @Size(max = 254)
         @NormalizedEmail
         String email,
 
@@ -19,6 +20,7 @@ public record RegistrationRequest(
         String password,
 
         @NotBlank
+        @Size(max = 72)
         String confirmPassword
 ) {
 

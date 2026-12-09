@@ -80,14 +80,21 @@ cookie model:
 ## Docker & Nginx
 
 The production Docker image (`frontend/Dockerfile`) builds static assets with
-Vite and serves them via Nginx (`frontend/nginx.conf`), exposed by
-`backend/compose.yaml` at `http://localhost:3000`:
+Vite and serves them via unprivileged Nginx (`nginxinc/nginx-unprivileged`,
+`USER 101`, port `8080`, `frontend/nginx.conf`), exposed by
+`backend/compose.yaml` over **HTTPS** at `https://localhost:3000`:
 
+- Serves TLS 1.2/1.3 using its dedicated CA-signed certificate
+  (`/run/tls/server.crt`, `/run/tls/server.key`) and sends `Content-Security-Policy`,
+  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and
+  `Referrer-Policy: no-referrer` headers on all responses.
 - `/api/` is reverse-proxied to `https://gateway-service:8080` with TLS
   verification against `/run/tls/ca.crt`.
 - All other routes fall back to `/index.html` so `BrowserRouter` routes (such
   as `/collection`, `/monsters`, `/team`, `/encounters`, `/history`, and
   `/profile`) work on direct navigation and page refresh.
+- See [infrastructure/tls/README.md](../infrastructure/tls/README.md) for
+  trusting the local development CA in Chrome/Safari/Firefox.
 
 ## UI & layout notes
 

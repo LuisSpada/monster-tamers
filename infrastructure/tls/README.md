@@ -47,14 +47,19 @@ To replace previously generated material:
 
 ## Generated identities
 
-The script generates one certificate for each application service:
+The script generates one certificate for each service and database container:
 
+- `frontend`
 - `gateway-service`
 - `auth-service`
 - `player-service`
 - `monster-service`
 - `encounter-service`
 - `simulator-service`
+- `postgres`
+- `player-postgres`
+- `monster-postgres`
+- `encounter-postgres`
 
 Each certificate contains these Subject Alternative Names:
 
@@ -62,30 +67,40 @@ Each certificate contains these Subject Alternative Names:
 - `localhost`
 - `127.0.0.1`
 
-This permits both Docker-network connections and certificate-validating
-container health checks.
+This permits Docker-network connections, JDBC `sslmode=verify-full` verification,
+and certificate-validating container health checks.
 
 ## Generated files
 
 ```text
-infrastructure/runtime/tls/
-├── ca.crt
-├── ca.key
-├── truststore.p12
-├── tls-password.txt
-├── gateway-service/
-│   ├── server.crt
-│   ├── server.key
-│   └── server.p12
-├── auth-service/
-├── player-service/
-├── monster-service/
-├── encounter-service/
-└── simulator-service/
+infrastructure/runtime/
+├── jwt-secret.txt
+├── email-encryption-key.txt
+├── db-passwords/
+│   ├── auth.txt
+│   ├── player.txt
+│   ├── monster.txt
+│   └── encounter.txt
+└── tls/
+    ├── ca.crt
+    ├── ca.key
+    ├── truststore.p12
+    ├── tls-password.txt
+    ├── frontend/
+    │   ├── server.crt
+    │   ├── server.key
+    │   └── server.p12
+    ├── gateway-service/
+    ├── auth-service/
+    ├── player-service/
+    ├── monster-service/
+    ├── encounter-service/
+    ├── simulator-service/
+    ├── postgres/
+    ├── player-postgres/
+    ├── monster-postgres/
+    └── encounter-postgres/
 ```
-
-The CA private key, service private keys, PKCS#12 files and password file are
-secrets.
 
 ## Verify Git exclusion
 
@@ -118,6 +133,51 @@ openssl x509 `
   -dates `
   -ext subjectAltName
 ```
+
+## Trusting the local CA in browsers (`https://localhost:3000`)
+
+- **macOS (Chrome, Safari, Edge):** Import `infrastructure/runtime/tls/ca.crt`
+  into **Keychain Access** (`open infrastructure/runtime/tls/ca.crt` or
+  `security add-trusted-cert -d -r trustRoot -k ~/Library/Keychains/login.keychain-db infrastructure/runtime/tls/ca.crt`)
+  and set **Trust → Always Trust**, then restart your browser.
+- **Windows (Chrome, Edge):** Import `infrastructure\runtime\tls\ca.crt` into
+  the current user's **Trusted Root Certification Authorities** store via
+  PowerShell:
+  ```powershell
+  Import-Certificate -FilePath infrastructure\runtime\tls\ca.crt -CertStoreLocation Cert:\CurrentUser\Root
+  ```
+  (Or double-click `ca.crt` → **Install Certificate** → **Current User** →
+  **Trusted Root Certification Authorities**), then restart your browser.
+- **Linux (Chrome, Chromium, Edge):** System CA updates (`update-ca-certificates`)
+  apply to CLI tools, while Chromium-based browsers read the per-user NSS store
+  (`~/.pki/nssdb`). Import `infrastructure/runtime/tls/ca.crt` via
+  `chrome://settings/certificates` → **Authorities → Import...** (check
+  **"Trust this certificate for identifying websites"**), or with `certutil`
+  (`libnss3-tools`):
+  ```bash
+  certutil -d sql:$HOME/.pki/nssdb -A -t "CT,C,C" -n "Monster Tamers Local Development CA" -i infrastructure/runtime/tls/ca.crt
+  ```
+  Then restart your browser.
+- **Firefox (Windows, macOS, Linux):** Firefox maintains its own NSS certificate
+  store (`cert9.db`) on all platforms. Open `about:preferences#privacy` →
+  **Certificates → View Certificates → Authorities → Import...**, select
+  `infrastructure/runtime/tls/ca.crt`, check **"Trust this CA to identify
+  websites"**, and fully quit (`Cmd + Q` / `Ctrl + Q`) and reopen Firefox.
+
+### If `ca.crt` must be regenerated, the obsolete CA must be deleted before reimporting.
+- **Windows:** 
+  ```powershell
+  Get-ChildItem Cert:\CurrentUser\Root | Where-Object { $_.Subject -eq "CN=Monster Tamers Local Development CA" } | Remove-Item
+  ```
+  (or certmgr.msc → Trusted Root Certification Authorities → Certificates).
+- **Linux (Chromium NSS):** 
+  ```bash
+  certutil -d sql:$HOME/.pki/nssdb -D -n "Monster Tamers Local Development CA"
+  ``` 
+  (or delete it in chrome://settings/certificates → Authorities).
+
+- **Firefox (all OSes):** 
+  Delete the old entry under `about:preferences#privacy` → View Certificates → Authorities (and any `localhost:3000/8080` entries under Servers) before restarting.
 
 ## Security
 

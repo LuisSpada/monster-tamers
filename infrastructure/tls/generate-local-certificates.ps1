@@ -16,12 +16,17 @@ $outputRoot = Join-Path `
     "infrastructure\runtime\tls"
 
 $services = @(
+    "frontend",
     "gateway-service",
     "auth-service",
     "player-service",
     "monster-service",
     "encounter-service",
-    "simulator-service"
+    "simulator-service",
+    "postgres",
+    "player-postgres",
+    "monster-postgres",
+    "encounter-postgres"
 )
 
 function Assert-Command {

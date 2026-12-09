@@ -59,8 +59,36 @@ class LoginAttemptLimiterTest {
         // 5 tokens over 15 minutes = 1 token restored every 3 minutes
         clock.advance(Duration.ofMinutes(3));
 
-        assertThatCode(() -> limiter.checkNotBlocked("tamer@example.com"))
+                assertThatCode(() -> limiter.checkNotBlocked("tamer@example.com"))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void evictsRefilledBucketsWhenCapacityIsReached() {
+        LoginAttemptsProperties smallProperties = new LoginAttemptsProperties(5, Duration.ofMinutes(15), 2);
+        LoginAttemptLimiter boundedLimiter = new LoginAttemptLimiter(smallProperties, clock);
+
+        boundedLimiter.recordFailure("one@example.com");
+        boundedLimiter.recordFailure("two@example.com");
+        assertThat(boundedLimiter.trackedBucketCount()).isEqualTo(2);
+
+        clock.advance(Duration.ofMinutes(15));
+        boundedLimiter.recordFailure("three@example.com");
+
+        assertThat(boundedLimiter.trackedBucketCount()).isEqualTo(1);
+    }
+
+    @Test
+    void boundsMapSizeByEvictingOldestWhenAllBucketsAreActive() {
+        LoginAttemptsProperties smallProperties = new LoginAttemptsProperties(5, Duration.ofMinutes(15), 3);
+        LoginAttemptLimiter boundedLimiter = new LoginAttemptLimiter(smallProperties, clock);
+
+        for (int i = 1; i <= 5; i++) {
+            clock.advance(Duration.ofSeconds(1));
+            boundedLimiter.recordFailure("user" + i + "@example.com");
+        }
+
+        assertThat(boundedLimiter.trackedBucketCount()).isEqualTo(3);
     }
 
     private static final class MutableClock extends Clock {

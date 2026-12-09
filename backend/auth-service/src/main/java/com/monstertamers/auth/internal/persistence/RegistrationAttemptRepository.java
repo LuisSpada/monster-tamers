@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 public interface RegistrationAttemptRepository extends JpaRepository<RegistrationAttempt, UUID> {
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM RegistrationAttempt a WHERE a.email = :email")
     void deleteAllByEmail(String email);
 

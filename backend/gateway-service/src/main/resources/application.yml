@@ -106,3 +106,10 @@ management:
     web:
       exposure:
         include: health,info
+
+app:
+  rate-limit:
+    enabled: ${GATEWAY_RATE_LIMIT_ENABLED:true}
+    capacity: ${GATEWAY_RATE_LIMIT_CAPACITY:120}
+    refill-duration: ${GATEWAY_RATE_LIMIT_REFILL_DURATION:1m}
+    max-buckets: ${GATEWAY_RATE_LIMIT_MAX_BUCKETS:10000}
