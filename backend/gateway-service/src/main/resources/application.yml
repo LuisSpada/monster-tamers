@@ -6,11 +6,23 @@ spring:
     gateway:
       server:
         webflux:
+          httpclient:
+            connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+            response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:10s}
           routes:
             - id: auth-service
               uri: ${AUTH_SERVICE_URL:https://auth-service:8081}
               predicates:
                 - Path=/api/auth/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: authService
+                    fallbackUri: forward:/fallback/auth
+                    statusCodes:
+                      - BAD_GATEWAY
+                      - SERVICE_UNAVAILABLE
+                      - GATEWAY_TIMEOUT
 
             - id: auth-service-docs
               uri: ${AUTH_SERVICE_URL:https://auth-service:8081}
@@ -23,6 +35,15 @@ spring:
               uri: ${PLAYER_SERVICE_URL:https://player-service:8082}
               predicates:
                 - Path=/api/players/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: playerService
+                    fallbackUri: forward:/fallback/players
+                    statusCodes:
+                      - BAD_GATEWAY
+                      - SERVICE_UNAVAILABLE
+                      - GATEWAY_TIMEOUT
 
             - id: player-service-docs
               uri: ${PLAYER_SERVICE_URL:https://player-service:8082}
@@ -35,6 +56,15 @@ spring:
               uri: ${MONSTER_SERVICE_URL:https://monster-service:8083}
               predicates:
                 - Path=/api/monsters/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: monsterService
+                    fallbackUri: forward:/fallback/monsters
+                    statusCodes:
+                      - BAD_GATEWAY
+                      - SERVICE_UNAVAILABLE
+                      - GATEWAY_TIMEOUT
 
             - id: monster-service-docs
               uri: ${MONSTER_SERVICE_URL:https://monster-service:8083}
@@ -47,6 +77,15 @@ spring:
               uri: ${ENCOUNTER_SERVICE_URL:https://encounter-service:8084}
               predicates:
                 - Path=/api/encounters/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: encounterService
+                    fallbackUri: forward:/fallback/encounters
+                    statusCodes:
+                      - BAD_GATEWAY
+                      - SERVICE_UNAVAILABLE
+                      - GATEWAY_TIMEOUT
 
             - id: encounter-service-docs
               uri: ${ENCOUNTER_SERVICE_URL:https://encounter-service:8084}
