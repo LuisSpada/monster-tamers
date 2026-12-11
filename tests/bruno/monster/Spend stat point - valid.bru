@@ -1,0 +1,32 @@
+meta {
+  name: Spend stat point - valid
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{monsterUrl}}/api/monsters/{{levelledMonsterId}}/stat-points
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "stat": "strength"
+  }
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("spends the pending point", function() {
+    expect(res.getBody().id).to.equal(bru.getVar("levelledMonsterId"));
+    expect(res.getBody().upgrades).to.be.an("array").that.is.not.empty;
+  });
+}

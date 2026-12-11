@@ -1,0 +1,25 @@
+meta {
+  name: Get profile - valid
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{playerUrl}}/api/players/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the player's nickname", function() {
+    expect(res.getBody().nickname).to.be.a("string");
+  });
+}

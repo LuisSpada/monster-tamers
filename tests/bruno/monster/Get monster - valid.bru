@@ -1,0 +1,25 @@
+meta {
+  name: Get monster - valid
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters/{{monsterId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the requested monster", function() {
+    expect(res.getBody().id).to.equal(bru.getVar("monsterId"));
+  });
+}

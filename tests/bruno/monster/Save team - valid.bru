@@ -1,0 +1,31 @@
+meta {
+  name: Save team - valid
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{monsterUrl}}/api/monsters/team
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "monsterIds": {{teamMonsterIds}}
+  }
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the saved team", function() {
+    expect(res.getBody().monsterIds).to.deep.equal(JSON.parse(bru.getVar("teamMonsterIds")));
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: List species - valid
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters/species
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  bru.setVar("speciesId", res.getBody()[0].id);
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the species catalogue", function() {
+    expect(res.getBody()).to.be.an("array").that.is.not.empty;
+  });
+}
