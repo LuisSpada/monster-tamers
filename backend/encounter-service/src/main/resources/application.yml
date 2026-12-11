@@ -46,10 +46,14 @@ server:
 
   ssl:
     enabled: ${SERVER_SSL_ENABLED:false}
+    client-auth: ${SERVER_SSL_CLIENT_AUTH:none}
     key-store: ${SERVER_SSL_KEY_STORE:}
     key-store-type: ${SERVER_SSL_KEY_STORE_TYPE:PKCS12}
     key-store-password: ${SERVER_SSL_KEY_STORE_PASSWORD:}
     key-alias: ${SERVER_SSL_KEY_ALIAS:}
+    trust-store: ${SERVER_SSL_TRUST_STORE:}
+    trust-store-type: ${SERVER_SSL_TRUST_STORE_TYPE:PKCS12}
+    trust-store-password: ${SERVER_SSL_TRUST_STORE_PASSWORD:}
 
 management:
   endpoints:

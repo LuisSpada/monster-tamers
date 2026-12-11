@@ -222,7 +222,7 @@ foreach ($service in $services) {
 authorityKeyIdentifier=keyid,issuer
 basicConstraints=CA:FALSE
 keyUsage=digitalSignature,keyEncipherment
-extendedKeyUsage=serverAuth
+extendedKeyUsage=serverAuth,clientAuth
 subjectAltName=DNS:$service,DNS:localhost,IP:127.0.0.1
 "@ |
         Set-Content `

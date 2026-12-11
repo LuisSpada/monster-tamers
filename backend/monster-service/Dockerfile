@@ -43,7 +43,7 @@ WORKDIR /app
 
 # Patch lagging Alpine 3.24.4 base packages (busybox, openssl, sqlite-libs) until upstream Temurin rebuilds
 RUN apk upgrade --no-cache \
-    && apk add --no-cache wget \
+    && apk add --no-cache curl \
     && addgroup -S app \
     && adduser -S -G app app
 
@@ -62,11 +62,11 @@ HEALTHCHECK \
     --timeout=5s \
     --start-period=30s \
     --retries=3 \
-    CMD wget \
-        --ca-certificate=/run/tls/ca.crt \
-        --no-verbose \
-        --tries=1 \
-        --spider \
+    CMD curl -fsS \
+        --cacert /run/tls/ca.crt \
+        --cert-type P12 \
+        --cert "/run/tls/server.p12:$(cat /run/secrets/tls_password)" \
         "https://127.0.0.1:${SERVER_PORT}/actuator/health" \
-        || exit 1
-ENTRYPOINT ["sh", "-c", "if [ ! -f /run/secrets/jwt_secret ]; then echo 'Missing JWT secret' >&2; exit 1; fi; export JWT_SECRET=\"$(cat /run/secrets/jwt_secret)\"; if [ ! -f /run/secrets/monster_db_password ]; then echo 'Missing monster DB password secret' >&2; exit 1; fi; export MONSTER_DATABASE_PASSWORD=\"$(cat /run/secrets/monster_db_password)\"; if [ -f /run/secrets/tls_password ]; then export SERVER_SSL_KEY_STORE_PASSWORD=\"$(cat /run/secrets/tls_password)\"; fi; exec java -Dserver.port=\"$SERVER_PORT\" -jar /app/service.jar"]
+        > /dev/null || exit 1
+        
+ENTRYPOINT ["sh", "-c", "if [ ! -f /run/secrets/jwt_secret ]; then echo 'Missing JWT secret' >&2; exit 1; fi; export JWT_SECRET=\"$(cat /run/secrets/jwt_secret)\"; if [ ! -f /run/secrets/monster_db_password ]; then echo 'Missing monster DB password secret' >&2; exit 1; fi; export MONSTER_DATABASE_PASSWORD=\"$(cat /run/secrets/monster_db_password)\"; if [ -f /run/secrets/tls_password ]; then TLS_PASSWORD=\"$(cat /run/secrets/tls_password)\"; export SERVER_SSL_KEY_STORE_PASSWORD=\"$TLS_PASSWORD\"; export SERVER_SSL_TRUST_STORE_PASSWORD=\"$TLS_PASSWORD\"; fi; exec java -Dserver.port=\"$SERVER_PORT\" -jar /app/service.jar"]
