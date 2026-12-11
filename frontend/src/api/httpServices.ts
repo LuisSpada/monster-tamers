@@ -89,6 +89,11 @@ export function createHttpServices(
           endpoints.monsterSpecies,
         ),
 
+      getSpecies: (speciesId) =>
+        http.get<MonsterSpecies>(
+          endpoints.species(speciesId),
+        ),
+
       getMonster: (monsterId) =>
         http.get<Monster>(
           endpoints.monster(monsterId),

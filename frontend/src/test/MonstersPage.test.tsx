@@ -14,6 +14,14 @@ describe("MonstersPage", () => {
     expect(screen.getByText(/Showing 19 of 19 species/)).toBeTruthy();
   });
 
+  it("links every card to the species details", async () => {
+    renderPage(<MonstersPage />);
+
+    const link = await screen.findByRole("link", { name: /Fierce Fox/ });
+
+    expect(link.getAttribute("href")).toBe("/monsters/20000000-0000-0000-0000-000000000001");
+  });
+
   it("filters by class", async () => {
     renderPage(<MonstersPage />);
 

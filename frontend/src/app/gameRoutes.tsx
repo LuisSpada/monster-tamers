@@ -9,6 +9,7 @@ import { EncounterListPage } from "../pages/EncounterListPage";
 import { HistoryDetailPage } from "../pages/HistoryDetailPage";
 import { HistoryPage } from "../pages/HistoryPage";
 import { MonsterDetailPage } from "../pages/MonsterDetailPage";
+import { SpeciesDetailPage } from "../pages/SpeciesDetailPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { SettingsPage } from "../pages/SettingsPage";
@@ -22,6 +23,7 @@ export const gameRouteElements = (
   <>
     <Route path={paths.patterns.collection} element={<CollectionPage />} />
     <Route path={paths.patterns.monsters} element={<MonstersPage />} />
+    <Route path={paths.patterns.species} element={<SpeciesDetailPage />} />
     <Route path={paths.patterns.monster} element={<MonsterDetailPage />} />
     <Route path={paths.patterns.team} element={<TeamPage />} />
     <Route path={paths.patterns.encounters} element={<EncounterListPage />} />

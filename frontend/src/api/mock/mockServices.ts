@@ -11,6 +11,7 @@ import {
   type LevelUp,
   type Monster,
   type MonsterClass,
+  type MonsterSpecies,
   type StatKey,
 } from "../../domain/types";
 import {
@@ -74,6 +75,12 @@ export function createMockServices(options: MockOptions = {}): Services {
   function findMonster(id: string): Monster {
     const found = state.monsters.find((m) => m.id === id);
     if (!found) throw new ApiError(404, "MONSTER_NOT_FOUND", "This monster could not be found.");
+    return found;
+  }
+
+  function findSpecies(id: string): MonsterSpecies {
+    const found = MOCK_SPECIES.find((s) => s.id === id);
+    if (!found) throw new ApiError(404, "SPECIES_NOT_FOUND", "This monster species could not be found.");
     return found;
   }
 
@@ -222,6 +229,7 @@ export function createMockServices(options: MockOptions = {}): Services {
     monsters: {
       listMonsters: () => respond(() => state.monsters),
       listSpecies: () => respond(() => [...MOCK_SPECIES].sort((a, b) => a.name.localeCompare(b.name))),
+      getSpecies: (id) => respond(() => findSpecies(id)),
       getMonster: (id) => respond(() => findMonster(id)),
       spendStatPoint: (id, stat) =>
         respond(() => {
