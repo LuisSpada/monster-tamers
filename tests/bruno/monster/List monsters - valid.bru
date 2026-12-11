@@ -1,0 +1,31 @@
+meta {
+  name: List monsters - valid
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  bru.setVar("monsterId", res.getBody()[0].id);
+  bru.setVar("teamMonsterIds", JSON.stringify(res.getBody().slice(0, 3).map(monster => monster.id)));
+  bru.setVar("levelledMonsterId", res.getBody().find(monster => monster.pendingPoints > 0).id);
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the starter collection", function() {
+    expect(res.getBody()).to.be.an("array").that.is.not.empty;
+  });
+}

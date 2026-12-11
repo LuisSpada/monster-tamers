@@ -1,0 +1,21 @@
+meta {
+  name: Logout - valid
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{authUrl}}/api/auth/logout
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: refresh_token={{refreshToken}}
+}
+
+tests {
+  test("responds with 204", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

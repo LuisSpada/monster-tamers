@@ -1,0 +1,25 @@
+meta {
+  name: Get encounter - valid
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{encounterUrl}}/api/encounters/{{encounterId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the requested encounter", function() {
+    expect(res.getBody().id).to.equal(bru.getVar("encounterId"));
+  });
+}

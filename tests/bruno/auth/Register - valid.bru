@@ -1,0 +1,29 @@
+meta {
+  name: Register - valid
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{authUrl}}/api/auth/registrations
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "bruno-{{$timestamp}}@example.com",
+    "password": "Bruno-Test-2026!",
+    "confirmPassword": "Bruno-Test-2026!"
+  }
+}
+
+tests {
+  test("responds with 202", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+
+  test("returns the registration id", function() {
+    expect(res.getBody().registrationId).to.be.a("string");
+  });
+}

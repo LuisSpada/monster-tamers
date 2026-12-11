@@ -1,0 +1,25 @@
+meta {
+  name: Get species - unknown id
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters/species/00000000-0000-0000-0000-000000000000
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("responds with 404", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}

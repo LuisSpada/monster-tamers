@@ -1,0 +1,35 @@
+meta {
+  name: Start battle - valid
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{encounterUrl}}/api/encounters/{{encounterId}}/battles
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "monsterIds": {{teamMonsterIds}}
+  }
+}
+
+script:post-response {
+  bru.setVar("battleId", res.getBody().id);
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the battle result", function() {
+    expect(res.getBody().outcome).to.be.a("string");
+  });
+}

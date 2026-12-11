@@ -1,0 +1,21 @@
+meta {
+  name: List monsters - no token
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters
+  body: none
+  auth: none
+}
+
+tests {
+  test("responds with 401", function() {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}
