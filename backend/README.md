@@ -49,12 +49,12 @@ Each service exposes `/actuator/health` and `/actuator/info`.
 | Service | Port | Docker protocol | Host exposed |
 |---|---:|---|---|
 | Frontend (Nginx) | 8080 → 3000 | HTTPS (non-root, proxies `/api/` via HTTPS) | `https://localhost:3000` |
-| Gateway Service | 8080 | HTTPS | `https://localhost:8080` |
-| Auth Service | 8081 | HTTPS | No (private network) |
-| Player Service | 8082 | HTTPS | No (private network) |
-| Monster Service | 8083 | HTTPS | No (private network) |
-| Encounter Service | 8084 | HTTPS | No (private network) |
-| Simulator Service | 8085 | HTTPS | No (private network) |
+| Gateway Service | 8080 | HTTPS (one-way TLS edge, mTLS client downstream) | `https://localhost:8080` |
+| Auth Service | 8081 | mTLS (HTTPS, `client-auth=need`) | No (private network) |
+| Player Service | 8082 | mTLS (HTTPS, `client-auth=need`) | No (private network) |
+| Monster Service | 8083 | mTLS (HTTPS, `client-auth=need`) | No (private network) |
+| Encounter Service | 8084 | mTLS (HTTPS, `client-auth=need`) | No (private network) |
+| Simulator Service | 8085 | mTLS (HTTPS, `client-auth=need`) | No (private network) |
 
 Only the frontend (`3000`) and Gateway (`8080`) are published to the host by
 `backend/compose.yaml`. Internal service ports and PostgreSQL containers are
@@ -92,9 +92,9 @@ From the repository root:
 docker compose -f backend/compose.yaml run --rm tls-init
 ```
 
-`tls-init` generates the certificates on the first run and does nothing if they
-already exist. The default development TLS password can be overridden with the
-`TLS_PASSWORD` environment variable.
+`tls-init` generates the certificates and a random per-installation TLS password
+on the first run and does nothing if they already exist. You can override the
+password explicitly with the `TLS_PASSWORD` environment variable.
 
 To regenerate existing certificate material, delete
 `infrastructure/runtime/tls/` and run the `tls-init` command again.

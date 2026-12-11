@@ -42,8 +42,11 @@ including direct internal service calls and service-owned databases.
 ![Planned Monster Tamers microservice architecture](docs/architecture/architecture.svg)
 
 Only the Gateway is exposed publicly by the backend Docker Compose stack.
-Internal services communicate directly over the private Docker network;
-their APIs and databases are not exposed publicly.
+Internal services communicate directly over the private Docker network using
+**Mutual TLS (mTLS)** (`server.ssl.client-auth=need`), short-lived `SCOPE_internal`
+service JWTs, and per-service Resilience4j circuit breakers; their APIs and
+databases are not exposed publicly. See the full
+[Architecture & Security Smells Audit](docs/requirements/Security/THREAT_MODEL.md#architecture--security-smells-audit-issue-105).
 
 Simulator is a separate service by design. It is a stateless, CPU-bound
 rules engine: it can be scaled independently of Encounter, which owns state
@@ -258,26 +261,19 @@ the user stories above.
 - The backend is split into independently built Spring Boot services for
   Gateway, Auth, Player, Monster, Encounter and Simulator.
 - Docker Compose builds the backend services and their PostgreSQL databases.
-- Services expose REST endpoints, communicate over HTTPS in the Compose
-  environment and keep service-owned persistent state.
-- The Gateway is the public backend entry point. The frontend is configured to
-  call the Gateway rather than internal services or databases.
+- Services expose REST endpoints, enforce Mutual TLS (mTLS) and Resilience4j
+  circuit breakers on internal communication in the Compose environment, and
+  keep service-owned persistent state.
+- The Gateway is the public backend entry point (with explicit timeouts,
+  per-service circuit breakers, rate limiting, and audit logging). The frontend
+  is configured to call the Gateway rather than internal services or databases.
 - The repository contains a README with installation, build, run and testing
   instructions.
 - The frontend container is part of the Compose stack and proxies `/api` to
   the Gateway, so the complete architecture is started by one Compose command.
-- Docker images run as the non-root `app` user, and the local TLS generation
-  flow creates certificates for every service.
-
-**Still missing or incomplete**
-
-- In HTTP mode the frontend uses the backend for every operation; the mock
-  services remain only for local development and tests.
-- Some business logic still exists in the frontend mock service for local
-  simulation. The final client should delegate all authoritative rules and
-  state changes to backend services.
-- The frontend currently uses HTTP for its local Vite development address;
-  HTTPS is used for backend service communication.
+- Docker images run as the non-root `app` user, and `tls-init` generates
+  per-installation random secrets and `serverAuth,clientAuth` certificates for
+  every service.
 
 #### Documentation and required project artifacts
 
