@@ -11,7 +11,7 @@ import { PageBanner } from "../components/game/fx/PageBanner";
 import { Reveal } from "../components/game/fx/Reveal";
 import { BANNER, lift, stagger } from "../components/game/fx/fx";
 import { Panel } from "../components/game/Panel";
-import { btnSecondary, chip, fieldCls } from "../components/game/styles";
+import { btnSecondary, chip, fieldCls, linkCls } from "../components/game/styles";
 import { CLASS_INFO } from "../domain/classInfo";
 import { MONSTER_CLASSES, type Monster, type MonsterClass } from "../domain/types";
 import { useAsync } from "../hooks/useAsync";
@@ -122,6 +122,14 @@ export function CollectionPage() {
                     )}
                     {c}
                   </button>
+                ))}
+              </div>
+              <div role="group" aria-label="Monster classes" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <span className="text-muted">Learn about a class:</span>
+                {MONSTER_CLASSES.map((c) => (
+                  <Link key={c} to={paths.monsterClass(c)} className={linkCls}>
+                    {c} class
+                  </Link>
                 ))}
               </div>
             </Panel>

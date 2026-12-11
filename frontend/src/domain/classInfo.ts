@@ -51,6 +51,13 @@ export const STAT_LABELS: Record<StatKey, string> = {
   agility: "Agility",
 };
 
+export const STAT_POINT_INCREMENT: Record<StatKey, number> = {
+  strength: 1,
+  hp: 5,
+  accuracy: 1,
+  agility: 1,
+};
+
 /** Upper bound used only to scale the stat bars visually. */
 export const STAT_SCALE: Record<StatKey, number> = {
   strength: 60,
