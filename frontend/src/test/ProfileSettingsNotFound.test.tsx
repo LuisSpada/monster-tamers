@@ -9,6 +9,7 @@ describe("Profile, settings and not found", () => {
   it("shows the overall progress", async () => {
     renderPage(<ProfilePage />);
     expect(await screen.findByText("3 of 5 cleared")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Tamer" })).toBeTruthy();
     expect(screen.getByText(/final boss has not been defeated/i)).toBeTruthy();
     expect(screen.getByText(/2 stat points to spend/)).toBeTruthy();
     expect(screen.getByText("Recent battles")).toBeTruthy();

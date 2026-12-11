@@ -21,6 +21,7 @@ call() {
   local body="${4:-}"
 
   local args=(--silent --show-error --cacert "$CA" -X "$method" -o "$WORK_DIR/body" -w '%{http_code}')
+  args+=(-b "$WORK_DIR/cookies" -c "$WORK_DIR/cookies")
   if [[ -n "$token" ]]; then
     args+=(-H "Authorization: Bearer $token")
   fi
@@ -150,6 +151,30 @@ status="$(call GET /encounters/battles "$token_a")"
 expect_status 200 "$status" "list battle history"
 if [[ "$(jq --arg id "$battle_id" 'map(select(.id == $id)) | length' "$WORK_DIR/body")" != "1" ]]; then
   fail "battle $battle_id is missing from the history"
+fi
+
+echo "Keeping progress after logging out and back in"
+email_a="smoke-a-$run_id@example.com"
+status="$(call POST /auth/login "" "{\"email\":\"$email_a\",\"password\":\"$PASSWORD\"}")"
+expect_status 200 "$status" "log in before logout"
+
+status="$(call POST /auth/logout)"
+expect_status 204 "$status" "log out"
+
+status="$(call POST /auth/login "" "{\"email\":\"$email_a\",\"password\":\"$PASSWORD\"}")"
+expect_status 200 "$status" "log in again"
+token_a="$(jq -r .accessToken "$WORK_DIR/body")"
+
+status="$(call GET /encounters/battles "$token_a")"
+expect_status 200 "$status" "list battle history after logging in again"
+if [[ "$(jq --arg id "$battle_id" 'map(select(.id == $id)) | length' "$WORK_DIR/body")" != "1" ]]; then
+  fail "battle $battle_id is missing from the history after logging in again"
+fi
+
+status="$(call GET /monsters/team "$token_a")"
+expect_status 200 "$status" "read team after logging in again"
+if [[ "$(jq -c .monsterIds "$WORK_DIR/body")" != "$team" ]]; then
+  fail "team changed after logging in again"
 fi
 
 echo "Gameplay through the Gateway works: battle $battle_id ended in $outcome"
