@@ -5,7 +5,7 @@ spring:
   datasource:
     url: ${AUTH_DATABASE_URL:jdbc:postgresql://localhost:5432/monster_tamers}
     username: ${AUTH_DATABASE_USERNAME:monster_tamers}
-    password: ${AUTH_DATABASE_PASSWORD:change-me}
+    password: ${AUTH_DATABASE_PASSWORD:}
 
   jpa:
     hibernate:

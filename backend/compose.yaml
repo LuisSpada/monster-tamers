@@ -322,7 +322,7 @@ services:
     volumes:
       - ..:/repo
     environment:
-      TLS_PASSWORD: ${TLS_PASSWORD:-change-me-development-only}
+      TLS_PASSWORD: ${TLS_PASSWORD:-}
 
   locust:
     image: locustio/locust:2.37.10

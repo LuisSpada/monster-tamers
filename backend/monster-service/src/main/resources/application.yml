@@ -5,7 +5,7 @@ spring:
   datasource:
     url: ${MONSTER_DATABASE_URL:jdbc:postgresql://localhost:5432/monster_tamers_monster}
     username: ${MONSTER_DATABASE_USERNAME:monster_tamers_monster}
-    password: ${MONSTER_DATABASE_PASSWORD:change-me}
+    password: ${MONSTER_DATABASE_PASSWORD:}
 
   jpa:
     hibernate:
