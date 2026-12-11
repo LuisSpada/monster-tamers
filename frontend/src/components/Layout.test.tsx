@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import {
   MemoryRouter,
@@ -24,6 +25,7 @@ import {
   setAccessToken,
 } from "@/api/authSession";
 import { ServicesProvider } from "@/api/ServicesProvider";
+import { gameRouteElements } from "@/app/gameRoutes";
 import { AuthProvider } from "@/auth/AuthProvider";
 import {
   createTestServices,
@@ -40,11 +42,11 @@ function LocationProbe() {
   );
 }
 
-function renderLayout() {
+function renderLayout(route = "/") {
   const services = createTestServices();
 
   return render(
-    <MemoryRouter initialEntries={["/"]}>
+    <MemoryRouter initialEntries={[route]}>
       <AuthProvider>
         <ServicesProvider services={services}>
           <Routes>
@@ -58,6 +60,7 @@ function renderLayout() {
                 index
                 element={<div>Home content</div>}
               />
+              {gameRouteElements}
             </Route>
           </Routes>
         </ServicesProvider>
@@ -84,6 +87,35 @@ afterEach(() => {
 });
 
 describe("Layout", () => {
+  it.each([
+    "/",
+    "/collection",
+    "/collection/m1",
+    "/monsters",
+    "/team",
+    "/encounters",
+    "/encounters/e1",
+    "/encounters/e1/prepare",
+    "/encounters/b1/result",
+    "/battle-history",
+    "/battle-history/b1",
+    "/profile",
+    "/settings",
+    "/unknown-page",
+  ])("offers navigation to every game page on %s", (route) => {
+    renderLayout(route);
+
+    const navigation = within(screen.getByRole("navigation"));
+    expect(navigation.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    expect(navigation.getByRole("link", { name: "Encounters" })).toHaveAttribute("href", "/encounters");
+    expect(navigation.getByRole("link", { name: "Collection" })).toHaveAttribute("href", "/collection");
+    expect(navigation.getByRole("link", { name: "Monsters" })).toHaveAttribute("href", "/monsters");
+    expect(navigation.getByRole("link", { name: "Team" })).toHaveAttribute("href", "/team");
+    expect(navigation.getByRole("link", { name: "Battle History" })).toHaveAttribute("href", "/battle-history");
+    expect(navigation.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
+    expect(navigation.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+  });
+
   it("starts with a closed mobile sidebar and exposes an accessible toggle", () => {
     renderLayout();
 
