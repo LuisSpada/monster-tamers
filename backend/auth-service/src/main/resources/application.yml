@@ -5,7 +5,7 @@ spring:
   datasource:
     url: ${AUTH_DATABASE_URL:jdbc:postgresql://localhost:5432/monster_tamers}
     username: ${AUTH_DATABASE_USERNAME:monster_tamers}
-    password: ${AUTH_DATABASE_PASSWORD:change-me}
+    password: ${AUTH_DATABASE_PASSWORD:}
 
   jpa:
     hibernate:
@@ -69,10 +69,14 @@ server:
   port: ${SERVER_PORT:8081}
   ssl:
     enabled: ${SERVER_SSL_ENABLED:false}
+    client-auth: ${SERVER_SSL_CLIENT_AUTH:none}
     key-store: ${SERVER_SSL_KEY_STORE:}
     key-store-type: ${SERVER_SSL_KEY_STORE_TYPE:PKCS12}
     key-store-password: ${SERVER_SSL_KEY_STORE_PASSWORD:}
     key-alias: ${SERVER_SSL_KEY_ALIAS:}
+    trust-store: ${SERVER_SSL_TRUST_STORE:}
+    trust-store-type: ${SERVER_SSL_TRUST_STORE_TYPE:PKCS12}
+    trust-store-password: ${SERVER_SSL_TRUST_STORE_PASSWORD:}
 
 management:
   endpoints:

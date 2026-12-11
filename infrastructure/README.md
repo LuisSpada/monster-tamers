@@ -340,51 +340,25 @@ Invoke-RestMethod https://localhost:8080/docs/encounters/v3/api-docs
 
 Successful responses confirm that Gateway can validate the internal service certificates and route to the services over HTTPS.
 
-## Validate internal HTTPS
+## Validate internal mTLS
 
-Gateway to Auth Service:
-
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  exec gateway-service `
-  wget `
-  --ca-certificate=/run/tls/ca.crt `
-  --spider `
-  --no-verbose `
-  https://auth-service:8081/actuator/health
-```
+Internal services enforce Mutual TLS (`server.ssl.client-auth=need`). Calling an internal service without a CA-signed client certificate fails during the TLS handshake; presenting the container's `server.p12` keystore succeeds:
 
 Auth Service to Player Service:
 
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  exec auth-service `
-  wget `
-  --ca-certificate=/run/tls/ca.crt `
-  --spider `
-  --no-verbose `
-  https://player-service:8082/actuator/health
+```bash
+docker compose -f backend/compose.yaml exec -T auth-service sh -c \
+  'curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$(cat /run/secrets/tls_password)" https://player-service:8082/actuator/health'
 ```
 
 Player Service to Monster Service:
 
-```powershell
-docker compose `
-  --env-file backend/.env `
-  -f backend/compose.yaml `
-  exec player-service `
-  wget `
-  --ca-certificate=/run/tls/ca.crt `
-  --spider `
-  --no-verbose `
-  https://monster-service:8083/actuator/health
+```bash
+docker compose -f backend/compose.yaml exec -T player-service sh -c \
+  'curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$(cat /run/secrets/tls_password)" https://monster-service:8083/actuator/health'
 ```
 
-A successful check returns HTTP status `200`.
+A successful check returns `{"status":"UP"}` (HTTP `200`), while omitting `--cert` fails the TLS handshake.
 
 ## View logs
 

@@ -3,10 +3,10 @@
 ## Assumptions checked against the current system
 
 - Frontend runs in a browser behind an unprivileged Nginx container (`USER 101`) serving HTTPS/TLS (`3000:8080`) with strict security headers (`CSP`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and talks only to the API Gateway via the same-origin `/api/` proxy so `SameSite=Strict` cookies remain same-origin.
-- Gateway Service is the single public backend entry point, enforcing HTTPS/TLS, structured audit logging (`GatewayAuditFilter`), and configurable per-IP token-bucket rate limiting (`GatewayRateLimitFilter`).
-- All backend service-to-service and service-to-PostgreSQL communication uses HTTPS/TLS (`ssl=on`, JDBC `sslmode=verify-full&sslrootcert=/run/tls/ca.crt`) with per-service CA-signed certificates and per-installation Docker secrets.
+- Gateway Service is the single public backend entry point, enforcing HTTPS/TLS (one-way TLS for browsers, mTLS client authentication to internal services), structured audit logging (`GatewayAuditFilter`), configurable per-IP token-bucket rate limiting (`GatewayRateLimitFilter`), explicit HTTP client timeouts, and per-service Resilience4j circuit breakers (`GatewayResilienceConfig`, `GatewayFallbackController`).
+- All internal service-to-service communication enforces **Mutual TLS (mTLS)** (`server.ssl.client-auth=need`, `extendedKeyUsage=serverAuth,clientAuth`, CA-signed per-service `server.p12` keystores and `truststore.p12`), paired with short-lived `SCOPE_internal` Service JWTs and per-service Resilience4j circuit breakers (`ResilientClientInterceptor`); all service-to-PostgreSQL connections use JDBC over TLS (`ssl=on`, `sslmode=verify-full&sslrootcert=/run/tls/ca.crt`).
 - Auth Service owns registration, confirmation, login (with bounded per-email Bucket4j rate limiting), refresh-token rotation/replay protection, logout revocation, BCrypt password hashing, SHA-256 refresh-token hashing, and AES-256-GCM email encryption at rest.
-- Each business service owns its own PostgreSQL database with an isolated per-DB random Docker secret password.
+- Each business service owns its own PostgreSQL database with an isolated per-DB random Docker secret password and no hardcoded password fallbacks.
 
 ## Data Flow Diagram (DFD)
 
@@ -419,3 +419,25 @@ Every originally `GAP` or `Partial` row is rated below on its **residual risk af
   - **Implemented:** Passwords and confirmation codes are BCrypt-hashed, refresh tokens are SHA-256 hashed, and `email` in `account` and `registration_attempt` is encrypted at rest using AES-256-GCM with domain-separated HMAC-SHA256 synthetic IVs (`EmailEncryptionConverter`, `EmailCryptoService`) keyed by a per-installation `email_encryption_key` Docker secret.
   - **Verification:** `EmailCryptoServiceTest` (unit), `EmailEncryptionIntegrationTest` (integration, asserting raw SQL never stores plaintext email), `AccountServiceTest`, and `RefreshTokenServiceTest`.
   - **Residual risk:** Deterministic encryption allows equality matching across `account` and `registration_attempt` if an attacker has raw DB access during the brief window before registration confirmation deletes the attempt; non-PII gameplay tables rely on host/cloud volume encryption in production, and `email_encryption_key` should be managed and rotated via an external KMS (using versioned prefixes `v1:`, `v2:`, ...).
+
+
+## Architecture & Security Smells Audit (Issue #105)
+
+| Category | Smell | Status | Mitigation & Verification |
+|---|---|---|---|
+| Architecture | Multiple services in one container | **Free** | Each microservice (`gateway`, `auth`, `player`, `monster`, `encounter`, `simulator`), `frontend`, and each of the 4 PostgreSQL databases runs in its own container (`backend/compose.yaml`). |
+| Architecture | No API gateway | **Free** | `gateway-service` (Spring Cloud Gateway) is the single public backend entry point (`8080:8080`) handling routing, CORS, rate limiting, and audit logging. |
+| Architecture | Wobbly service interaction | **Free** | Explicit connect/read timeouts, transactional outbox with exponential backoff (`shared-outbox`) for async onboarding, per-service Resilience4j circuit breakers + `503` fallback in `gateway-service` (`GatewayCircuitBreakerIntegrationTest`), and `ResilientClientInterceptor` (circuit breaker + safe idempotent retries) on internal `RestClient`s (`ResilientClientInterceptorTest`). |
+| Architecture | ESB misuse | **Free** | `gateway-service` performs only cross-cutting routing, rate limiting, circuit breaking, CORS, and audit logging—no business logic or orchestration. |
+| Architecture | Shared persistence | **Free** | Strictly database-per-service: 4 isolated PostgreSQL containers, volumes, Flyway schemas, and per-DB credentials; `gateway-service` and `simulator-service` are stateless. |
+| Architecture | Single-layer teams | **Free** | Cross-functional 3-person team (Group OMB) working vertically across frontend, backend, and infrastructure. |
+| Security | Insufficient Access Control (`→ OAuth 2.0`) | **Free** | Spring Security OAuth2 Resource Server (`JwtSecurityAutoConfiguration`) validates JWTs on all protected routes, enforces `SCOPE_internal` on `/internal/**`, and checks per-account ownership from JWT `sub`. |
+| Security | Publicly Accessible Microservices (`→ API Gateway`) | **Free** | Only `frontend` (`3000`) and `gateway-service` (`8080`) publish host ports; all internal services and databases stay on the private `backend` Docker network. |
+| Security | Unnecessary Privileges (`→ Least Privilege`) | **Free** | Non-root containers (`USER app` / `USER 101`), per-service scoped Docker secrets, and no unencrypted backend `.key` files mounted (healthchecks use `curl --cert-type P12`). |
+| Security | Own Crypto Code (`→ Established Tech`) | **Free** | Standard libraries/primitives only: BCrypt, Nimbus HS256 JWT, JDK `SHA-256`/`SecureRandom`, and JDK `AES/GCM/NoPadding`. |
+| Security | Non-Encrypted Data Exposure (`→ Encrypt at Rest`) | **Free** | BCrypt passwords/confirmation codes, SHA-256 refresh tokens, and AES-256-GCM encrypted emails (`EmailEncryptionConverter`, `EmailEncryptionIntegrationTest`). |
+| Security | Hardcoded Secrets (`→ Externalize Secrets`) | **Free** | Per-installation random Docker secrets (`tls-init`) for TLS password, JWT secret, DB passwords, and email encryption key; git-ignored and verified in CI; no `:change-me` fallbacks in `application.yml` or `compose.yaml`. |
+| Security | Non-Secured Service-to-Service Comms (`→ Mutual TLS`) | **Free** | Mandatory mTLS (`server.ssl.client-auth=need`, `extendedKeyUsage=serverAuth,clientAuth`) on all 5 internal services, with Reactor Netty & JVM client keystores; verified by positive + negative mTLS checks in `infrastructure-ci.yml`. |
+| Security | Unauthenticated Traffic (`→ mTLS / OIDC`) | **Free** | Transport-layer mTLS on all internal services plus user JWTs on `/api/**` and `SCOPE_internal` Service JWTs on `/internal/**`. |
+| Security | Multiple User Authentication (`→ Gateway / SSO`) | **Free** | Only `auth-service` authenticates user credentials and issues tokens; resource servers validate stateless JWTs only. |
+| Security | Centralized Authorization (`→ Decentralized AuthZ`) | **Free** | Each resource server independently validates JWTs locally and enforces scopes and resource ownership without calling `auth-service` per request. |

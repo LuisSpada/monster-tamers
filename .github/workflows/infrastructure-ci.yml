@@ -251,10 +251,12 @@ jobs:
               echo "Mounted paths:"
               ls -ld /run /run/tls /run/secrets
               ls -l /run/tls/server.p12
+              ls -l /run/tls/truststore.p12
               ls -l /run/tls/ca.crt
               ls -l /run/secrets/tls_password
 
               test -r /run/tls/server.p12
+              test -r /run/tls/truststore.p12
               test -r /run/tls/ca.crt
               test -r /run/secrets/tls_password
 
@@ -444,6 +446,40 @@ jobs:
             echo "Frontend HTTPS unexpectedly succeeded without trusting the local CA."
             exit 1
           fi
+
+      - name: Verify internal services enforce mTLS
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker compose -f backend/compose.yaml exec -T auth-service sh -c '
+            set -euo pipefail
+            tls_pass="$(cat /run/secrets/tls_password)"
+
+            for target in \
+              https://auth-service:8081/actuator/health \
+              https://player-service:8082/actuator/health \
+              https://monster-service:8083/actuator/health \
+              https://encounter-service:8084/actuator/health \
+              https://simulator-service:8085/actuator/health
+            do
+              if curl --fail --silent --max-time 5 \
+                --cacert /run/tls/ca.crt \
+                "$target" > /dev/null 2>&1
+              then
+                echo "mTLS failure: $target accepted a connection without a client certificate."
+                exit 1
+              fi
+
+              curl --fail --show-error --silent --max-time 5 \
+                --cacert /run/tls/ca.crt \
+                --cert-type P12 \
+                --cert "/run/tls/server.p12:$tls_pass" \
+                "$target" > /dev/null
+
+              echo "mTLS verified for $target"
+            done
+          '
 
       - name: Verify PostgreSQL TLS is enabled
         shell: bash

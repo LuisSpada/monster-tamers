@@ -61,14 +61,15 @@ The script generates one certificate for each service and database container:
 - `monster-postgres`
 - `encounter-postgres`
 
-Each certificate contains these Subject Alternative Names:
+Each certificate contains:
 
-- the service's Docker Compose DNS name
-- `localhost`
-- `127.0.0.1`
+- `extendedKeyUsage = serverAuth, clientAuth` (enabling both HTTPS server
+  authentication and Mutual TLS client authentication between internal services)
+- Subject Alternative Names for the service's Docker Compose DNS name,
+  `localhost`, and `127.0.0.1`
 
-This permits Docker-network connections, JDBC `sslmode=verify-full` verification,
-and certificate-validating container health checks.
+This permits mTLS Docker-network connections, JDBC `sslmode=verify-full`
+verification, and mTLS-validating container health checks (`curl --cert-type P12`).
 
 ## Generated files
 

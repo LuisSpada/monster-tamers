@@ -45,7 +45,12 @@ class GatewayRoutesTests {
                 .blockFirst();
 
         assertThat(route).isNotNull();
-        assertThat(route.getFilters()).isEmpty();
+        assertThat(route.getFilters())
+                .noneMatch(filter -> filter.toString().contains("SetPath")
+                        || filter.toString().contains("RewritePath")
+                        || filter.toString().contains("StripPrefix"));
+        assertThat(route.getFilters())
+                .anyMatch(filter -> filter.toString().contains("CircuitBreaker"));
     }
 
     @ParameterizedTest

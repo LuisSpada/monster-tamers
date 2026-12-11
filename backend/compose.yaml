@@ -11,6 +11,8 @@ services:
       SERVER_SSL_KEY_ALIAS: gateway-service
       TLS_TRUST_STORE: /run/tls/truststore.p12
       TLS_TRUST_STORE_TYPE: PKCS12
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_HTTPCLIENT_SSL_KEY_STORE: file:/run/tls/server.p12
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_HTTPCLIENT_SSL_KEY_STORE_TYPE: PKCS12
 
       AUTH_SERVICE_URL: ${AUTH_SERVICE_URL:-https://auth-service:8081}
       PLAYER_SERVICE_URL: ${PLAYER_SERVICE_URL:-https://player-service:8082}
@@ -63,9 +65,12 @@ services:
     environment:
       SERVER_PORT: 8081
       SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CLIENT_AUTH: need
       SERVER_SSL_KEY_STORE: /run/tls/server.p12
       SERVER_SSL_KEY_STORE_TYPE: PKCS12
       SERVER_SSL_KEY_ALIAS: auth-service
+      SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
+      SERVER_SSL_TRUST_STORE_TYPE: PKCS12
       TLS_TRUST_STORE: /run/tls/truststore.p12
       TLS_TRUST_STORE_TYPE: PKCS12
 
@@ -103,13 +108,8 @@ services:
       - backend
     healthcheck:
       test:
-        - CMD
-        - wget
-        - --ca-certificate=/run/tls/ca.crt
-        - --no-verbose
-        - --tries=1
-        - --spider
-        - https://127.0.0.1:8081/actuator/health
+        - CMD-SHELL
+        - curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$$(cat /run/secrets/tls_password)" https://127.0.0.1:8081/actuator/health > /dev/null
       interval: 30s
       timeout: 5s
       start_period: 30s
@@ -122,9 +122,12 @@ services:
     environment:
       SERVER_PORT: 8082
       SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CLIENT_AUTH: need
       SERVER_SSL_KEY_STORE: /run/tls/server.p12
       SERVER_SSL_KEY_STORE_TYPE: PKCS12
       SERVER_SSL_KEY_ALIAS: player-service
+      SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
+      SERVER_SSL_TRUST_STORE_TYPE: PKCS12
       TLS_TRUST_STORE: /run/tls/truststore.p12
       TLS_TRUST_STORE_TYPE: PKCS12
 
@@ -152,13 +155,8 @@ services:
       - backend
     healthcheck:
       test:
-        - CMD
-        - wget
-        - --ca-certificate=/run/tls/ca.crt
-        - --no-verbose
-        - --tries=1
-        - --spider
-        - https://127.0.0.1:8082/actuator/health
+        - CMD-SHELL
+        - curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$$(cat /run/secrets/tls_password)" https://127.0.0.1:8082/actuator/health > /dev/null
       interval: 30s
       timeout: 5s
       start_period: 30s
@@ -171,14 +169,18 @@ services:
     environment:
       SERVER_PORT: 8083
       SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CLIENT_AUTH: need
       SERVER_SSL_KEY_STORE: /run/tls/server.p12
       SERVER_SSL_KEY_STORE_TYPE: PKCS12
       SERVER_SSL_KEY_ALIAS: monster-service
+      SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
+      SERVER_SSL_TRUST_STORE_TYPE: PKCS12
 
       MONSTER_DATABASE_URL: jdbc:postgresql://monster-postgres:5432/${MONSTER_POSTGRES_DB:-monster_tamers_monster}?sslmode=verify-full&sslrootcert=/run/tls/ca.crt
       MONSTER_DATABASE_USERNAME: ${MONSTER_POSTGRES_USER:-monster_tamers_monster}
     volumes:
       - ../infrastructure/runtime/tls/monster-service/server.p12:/run/tls/server.p12:ro
+      - ../infrastructure/runtime/tls/truststore.p12:/run/tls/truststore.p12:ro
       - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
     secrets:
       - tls_password
@@ -191,13 +193,8 @@ services:
       - backend
     healthcheck:
       test:
-        - CMD
-        - wget
-        - --ca-certificate=/run/tls/ca.crt
-        - --no-verbose
-        - --tries=1
-        - --spider
-        - https://127.0.0.1:8083/actuator/health
+        - CMD-SHELL
+        - curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$$(cat /run/secrets/tls_password)" https://127.0.0.1:8083/actuator/health > /dev/null
       interval: 30s
       timeout: 5s
       start_period: 30s
@@ -210,9 +207,12 @@ services:
     environment:
       SERVER_PORT: 8084
       SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CLIENT_AUTH: need
       SERVER_SSL_KEY_STORE: /run/tls/server.p12
       SERVER_SSL_KEY_STORE_TYPE: PKCS12
       SERVER_SSL_KEY_ALIAS: encounter-service
+      SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
+      SERVER_SSL_TRUST_STORE_TYPE: PKCS12
       TLS_TRUST_STORE: /run/tls/truststore.p12
       TLS_TRUST_STORE_TYPE: PKCS12
 
@@ -244,13 +244,8 @@ services:
       - backend
     healthcheck:
       test:
-        - CMD
-        - wget
-        - --ca-certificate=/run/tls/ca.crt
-        - --no-verbose
-        - --tries=1
-        - --spider
-        - https://127.0.0.1:8084/actuator/health
+        - CMD-SHELL
+        - curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$$(cat /run/secrets/tls_password)" https://127.0.0.1:8084/actuator/health > /dev/null
       interval: 30s
       timeout: 5s
       start_period: 30s
@@ -263,12 +258,16 @@ services:
     environment:
       SERVER_PORT: 8085
       SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CLIENT_AUTH: need
       SERVER_SSL_KEY_STORE: /run/tls/server.p12
       SERVER_SSL_KEY_STORE_TYPE: PKCS12
       SERVER_SSL_KEY_ALIAS: simulator-service
+      SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
+      SERVER_SSL_TRUST_STORE_TYPE: PKCS12
 
     volumes:
       - ../infrastructure/runtime/tls/simulator-service/server.p12:/run/tls/server.p12:ro
+      - ../infrastructure/runtime/tls/truststore.p12:/run/tls/truststore.p12:ro
       - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
     secrets:
       - tls_password
@@ -277,13 +276,8 @@ services:
       - backend
     healthcheck:
       test:
-        - CMD
-        - wget
-        - --ca-certificate=/run/tls/ca.crt
-        - --no-verbose
-        - --tries=1
-        - --spider
-        - https://127.0.0.1:8085/actuator/health
+        - CMD-SHELL
+        - curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$$(cat /run/secrets/tls_password)" https://127.0.0.1:8085/actuator/health > /dev/null
       interval: 30s
       timeout: 5s
       start_period: 30s
@@ -322,7 +316,7 @@ services:
     volumes:
       - ..:/repo
     environment:
-      TLS_PASSWORD: ${TLS_PASSWORD:-change-me-development-only}
+      TLS_PASSWORD: ${TLS_PASSWORD:-}
 
   locust:
     image: locustio/locust:2.37.10
