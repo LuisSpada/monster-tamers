@@ -1,6 +1,7 @@
 import { ApiError } from "../errors";
 import type { Services } from "../contracts";
 import { validateTeam } from "../../domain/teamRules";
+import { STAT_POINT_INCREMENT } from "../../domain/classInfo";
 import {
   MAX_LEVEL,
   MAX_TALENT,
@@ -12,7 +13,6 @@ import {
   type Monster,
   type MonsterClass,
   type MonsterSpecies,
-  type StatKey,
 } from "../../domain/types";
 import {
   CLASS_BASE_STATS,
@@ -34,8 +34,6 @@ export interface MockOptions {
 }
 
 /** How much one stat point adds. Mock-only: the real values are decided by the backend. */
-const MOCK_STAT_INCREMENT: Record<StatKey, number> = { strength: 1, hp: 5, accuracy: 1, agility: 1 };
-
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const sleep = (ms: number) => (ms <= 0 ? Promise.resolve() : new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
@@ -238,7 +236,7 @@ export function createMockServices(options: MockOptions = {}): Services {
             throw new ApiError(409, "NO_STAT_POINTS", "This monster has no unspent stat points.");
           }
           monster.pendingPoints -= 1;
-          monster.stats[stat] += MOCK_STAT_INCREMENT[stat];
+          monster.stats[stat] += STAT_POINT_INCREMENT[stat];
           monster.upgrades.push({
             id: nextId("upgrade"),
             stat,

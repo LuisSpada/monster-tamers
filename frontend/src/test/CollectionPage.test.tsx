@@ -91,6 +91,14 @@ describe("CollectionPage", () => {
     );
   });
 
+  it("links to the page of every monster class", async () => {
+    renderPage(<CollectionPage />);
+
+    const link = await screen.findByRole("link", { name: "Fighter class" });
+
+    expect(link.getAttribute("href")).toBe("/classes/Fighter");
+  });
+
   it("shows an error and recovers on retry", async () => {
     let fail = true;
     const base = createTestServices();
