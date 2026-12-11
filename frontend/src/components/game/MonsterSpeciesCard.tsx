@@ -1,14 +1,19 @@
+import { Link } from "react-router-dom";
+import { paths } from "../../app/paths";
 import type { MonsterSpecies } from "../../domain/types";
 import { CLASS_INFO } from "../../domain/classInfo";
 import { ClassBadge } from "./ClassBadge";
 import { MonsterAvatar } from "./MonsterAvatar";
-import { chip, surfaceCard } from "./styles";
+import { chip, listCard } from "./styles";
 
 export function MonsterSpeciesCard({ species }: { species: MonsterSpecies }) {
   const { baseStats } = species;
 
   return (
-    <article className={`${surfaceCard} flex h-full min-h-[250px] flex-col gap-4 p-4 sm:p-5`}>
+    <Link
+      to={paths.species(species.id)}
+      className={`${listCard} flex h-full min-h-[250px] flex-col gap-4 p-4 sm:p-5`}
+    >
       <div className="flex items-start gap-3">
         <MonsterAvatar
           monsterClass={species.monsterClass}
@@ -49,6 +54,6 @@ export function MonsterSpeciesCard({ species }: { species: MonsterSpecies }) {
           <dd className="font-pixel font-semibold">{baseStats.agility}</dd>
         </div>
       </dl>
-    </article>
+    </Link>
   );
 }

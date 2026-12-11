@@ -3,6 +3,7 @@ export const paths = {
   home: "/",
   collection: "/collection",
   monsters: "/monsters",
+  species: (id: string) => `/monsters/${id}`,
   monster: (id: string) => `/collection/${id}`,
   team: "/team",
   encounters: "/encounters",
@@ -17,6 +18,7 @@ export const paths = {
   patterns: {
     collection: "collection",
     monsters: "monsters",
+    species: "monsters/:speciesId",
     monster: "collection/:monsterId",
     team: "team",
     encounters: "encounters",
