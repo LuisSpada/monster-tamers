@@ -1,20 +1,19 @@
-# Monster Tamers frontend
+# Frontend
 
-The frontend is a React 19, TypeScript, and Vite application using Tailwind CSS
-v4 and the pixel-art assets in `public/assets`.
+The Monster Tamers frontend is a **React `19.3`**, **TypeScript `5.9`**, and
+**Vite `8.3`** single-page application styled with **Tailwind CSS `4.3`** and
+tested with **Vitest `5.0`** (Node.js **24**).
 
-It supports two API modes configured via environment variables:
+- For starting the complete Docker stack (`https://localhost:3000`), see the
+  root [README.md](../README.md).
+- For trusting the local development CA in your browser, see
+  [infrastructure/tls/README.md](../infrastructure/tls/README.md#trusting-the-local-ca-in-browsers-and-os-stores).
 
-- **`http` mode**: Every operation calls the real backend through the API
-  Gateway — authentication, player progress, owned monsters, monster species
-  catalogue, monster progression and stat-point spending, teams, encounters,
-  battles (including egg/XP rewards), and battle history.
-- **`mock` mode** (default when no `.env.local` is present): Uses local mock
-  services for offline development and automated Vitest tests.
+---
 
-## Environment configuration
+## API Modes & Environment Configuration
 
-Defaults are committed in `.env.example`:
+Defaults are committed in `frontend/.env.example`:
 
 ```dotenv
 VITE_API_MODE=mock
@@ -23,8 +22,16 @@ VITE_API_BASE_URL=/api
 VITE_MOCK_LATENCY_MS=350
 ```
 
-To run the Vite dev server against the running backend stack, create a local
-(git-ignored) `frontend/.env.local`:
+- **`http` mode (used by the Docker build):** Every operation calls the real
+  backend through the API Gateway (authentication, player progress, owned
+  monsters, species catalogue, stat-point spending, teams, encounters, battles,
+  and battle history).
+- **`mock` mode (default when no `.env.local` exists):** Uses local mock
+  services in `src/api/mock/` for offline UI development and Vitest tests.
+
+### Connect Vite Dev Server to the Running Backend
+
+Create a git-ignored `frontend/.env.local`:
 
 ```dotenv
 VITE_API_MODE=http
@@ -33,84 +40,71 @@ VITE_API_BASE_URL=/api
 VITE_MOCK_LATENCY_MS=0
 ```
 
-Leave `VITE_GATEWAY_BASE_URL` empty so requests use the relative `/api` path.
-In development, `vite.config.ts` proxies `/api` to `https://localhost:8080`,
-keeping requests same-origin so `SameSite=Strict` refresh cookies work the same
-way as in Docker. Restart Vite after changing `.env.local`.
+Leave `VITE_GATEWAY_BASE_URL` empty so browser requests use the relative `/api`
+path. `vite.config.ts` proxies `/api` to `https://localhost:8080`, keeping
+requests same-origin so `SameSite=Strict` refresh cookies work identically to
+Docker. Restart Vite after editing `.env.local`.
+
+---
 
 ## Development
+
+Requires **Node.js 24**. From `frontend/`:
 
 ```bash
 npm ci
 npm run dev
 ```
 
-The Vite development server listens on `http://localhost:5173` (`0.0.0.0:5173`).
+The Vite dev server listens on `http://localhost:5173`.
 
-Available verification checks:
+### Verification Checks
 
 ```bash
+cd frontend
 npm run lint
 npm test
 npm run build
+npm audit --audit-level=high
 ```
 
 `npm test` runs Vitest in `jsdom` against the local mock services and does not
-require the backend to be running.
+require the backend stack to be running.
 
-## Authentication & session handling
+---
 
-In `http` mode, sessions follow a short-lived access token + rotating refresh
-cookie model:
+## Docker & Nginx Container
 
-- **In-memory access token**: The JWT access token is stored only in module
-  memory (`src/api/authSession.ts`), never in `localStorage` or
-  `sessionStorage`.
-- **Refresh cookie**: Login and refresh set an `HttpOnly`, `Secure`,
-  `SameSite=Strict` cookie scoped to `/api/auth`, sent automatically via
-  `credentials: "include"`.
-- **Startup restore & single-flight `401` retry**: On app boot, the frontend
-  attempts a silent refresh before rendering protected routes. If an API call
-  receives `401`, `src/api/httpClient.ts` deduplicates concurrent refreshes into
-  a single `POST /api/auth/refresh` request and retries the original request
-  once.
-- **Logout**: Calls `POST /api/auth/logout` to revoke the refresh session
-  server-side and clears the in-memory access token.
+`frontend/Dockerfile` builds static assets in `node:24-alpine` (`VITE_API_MODE=http`)
+and serves them via a SHA-pinned unprivileged Nginx image
+(`nginxinc/nginx-unprivileged:alpine-slim`, `USER 101`, port `8080`,
+`frontend/nginx.conf`), exposed by `backend/compose.yaml` at
+`https://localhost:3000`:
 
-## Docker & Nginx
+- Serves TLS 1.2/1.3 using `/run/tls/server.crt` and `/run/tls/server.key`.
+- Adds `Content-Security-Policy`, `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer` on all responses.
+- Reverse-proxies `/api/` to `https://gateway-service:8080` while verifying
+  `/run/tls/ca.crt`.
+- Falls back non-API paths to `/index.html` for `BrowserRouter` SPA routes
+  (`/collection`, `/monsters`, `/team`, `/encounters`, `/history`, `/profile`).
 
-The production Docker image (`frontend/Dockerfile`) builds static assets with
-Vite and serves them via unprivileged Nginx (`nginxinc/nginx-unprivileged`,
-`USER 101`, port `8080`, `frontend/nginx.conf`), exposed by
-`backend/compose.yaml` over **HTTPS** at `https://localhost:3000`:
+---
 
-- Serves TLS 1.2/1.3 using its dedicated CA-signed certificate
-  (`/run/tls/server.crt`, `/run/tls/server.key`) and sends `Content-Security-Policy`,
-  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and
-  `Referrer-Policy: no-referrer` headers on all responses.
-- `/api/` is reverse-proxied to `https://gateway-service:8080` with TLS
-  verification against `/run/tls/ca.crt`.
-- All other routes fall back to `/index.html` so `BrowserRouter` routes (such
-  as `/collection`, `/monsters`, `/team`, `/encounters`, `/history`, and
-  `/profile`) work on direct navigation and page refresh.
-- See [infrastructure/tls/README.md](../infrastructure/tls/README.md) for
-  trusting the local development CA in Chrome/Safari/Firefox.
+## Session & Code Structure Notes
 
-## UI & layout notes
-
-- The sidebar is desktop-persistent and starts closed on mobile. It can be
-  closed via the backdrop, `Escape`, or after selecting a navigation item.
-- Light/dark theme preference is stored in `localStorage`.
-
-## Data boundaries
-
-- `src/domain/types.ts` — shared domain models
-- `src/api/` — HTTP client (`httpClient.ts`), auth API (`auth.ts`), in-memory
-  session state (`authSession.ts`), endpoint definitions (`endpoints.ts`), and
-  Gateway service adapters (`httpServices.ts`, `createServices.ts`)
-- `src/api/mock/` — mock service implementations and fixtures used in `mock`
-  mode and Vitest suites
-
-## Assets
-
-See [ATTRIBUTIONS.md](./ATTRIBUTIONS.md) for the pixel-art asset attribution.
+- **Session handling (`http` mode):** Access tokens are stored only in JS module
+  memory (`src/api/authSession.ts`), paired with an `HttpOnly` / `Secure` /
+  `SameSite=Strict` refresh cookie (`/api/auth`), silent startup session
+  restore, and single-flight `401` refresh-and-retry in `src/api/httpClient.ts`.
+  See [docs/report-draft.md](../docs/report-draft.md#9-security--auth-and-authorization)
+  for the full auth/session design.
+- **UI & storage:** The sidebar is desktop-persistent and collapsible on mobile
+  (backdrop, `Escape`, or navigation click). Only the light/dark theme
+  preference is persisted in `localStorage`.
+- **Key directories:**
+  - `src/domain/types.ts` — shared domain models
+  - `src/api/` — HTTP client, auth API, in-memory session state, endpoint
+    definitions, and Gateway service adapters
+  - `src/api/mock/` — mock services and fixtures for `mock` mode and Vitest
+- **Assets:** Pixel-art attributions live in [ATTRIBUTIONS.md](./ATTRIBUTIONS.md).

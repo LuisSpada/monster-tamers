@@ -1,31 +1,88 @@
-# API test collections
+# API Test Collections (Bruno)
 
-Bruno collection with component and integration tests for the Auth, Player, Monster and Encounter services.
-Every endpoint has a request with valid input (2xx) and one with invalid input (error response).
+Bruno collection providing both **isolated component tests** and **full Gateway
+integration tests** for the Auth, Player, Monster, and Encounter services. Every
+endpoint includes at least one valid-input (`2xx`) request and one invalid-input
+(error) request.
 
-- `auth/`, `player/`, `monster/`, `encounter/`: the Bruno requests, one folder per service
-- `environments/component.bru`: each service called directly (component tests)
-- `environments/gateway.bru`: the same requests through the API gateway (integration tests)
-- `export/`: the same collection and environments as Postman v2.1 JSON, importable into Bruno and Postman
+## Layout
 
-## Running
+- `auth/`, `player/`, `monster/`, `encounter/` — Bruno `.bru` requests grouped
+  by service
+- `environments/component.bru` — targets each internal service directly
+  (`https://localhost:8081`–`8084`) for component tests
+- `environments/gateway.bru` — targets the API Gateway (`https://localhost:8080`)
+  for full-stack integration tests
+- `export/` — Postman v2.1 JSON exports of the collection and both environments
+  (`monster-tamers.postman_collection.json`,
+  `component.postman_environment.json`, `gateway.postman_environment.json`),
+  importable into Bruno or Postman
 
-Start the stack with the internal service ports published to the host:
+## Prerequisites
+
+- Running Docker stack initialized via `tls-init` (see root
+  [README.md](../../README.md#get-started)) so
+  `infrastructure/runtime/tls/ca.crt` exists
+- **Node.js 24** (`npx` invokes `@usebruno/cli@2`), **`jq`**, and **`curl`**
+  *(on Windows use Git Bash or WSL)*
+
+## Running via CLI (`run.sh`)
+
+Before invoking the Bruno CLI, `tests/bruno/run.sh` automatically:
+1. Registers and confirms a fresh account (reading the 6-digit code from
+   `auth-service` logs).
+2. Waits for starter monsters and runs battles until a monster earns a pending
+   stat point.
+3. Starts a second pending registration so the confirmation endpoint can be
+   tested with live credentials.
+4. Passes `--cacert infrastructure/runtime/tls/ca.crt` to `@usebruno/cli@2`.
+
+### 1. Full Gateway Integration Tests
+
+With the standard stack running (`docker compose -f backend/compose.yaml up --build -d --wait`):
+
+```bash
+./tests/bruno/run.sh gateway
+```
+
+> **Note (Gateway rate limiting):** If you run the full suite several times
+> back-to-back, you may hit the Gateway's `120 req/min` per-IP limit (`429`).
+> Temporarily disable it with
+> `GATEWAY_RATE_LIMIT_ENABLED=false docker compose -f backend/compose.yaml up -d gateway-service`
+> and re-enable afterward with `docker compose -f backend/compose.yaml up -d gateway-service`.
+
+### 2. Isolated Component Tests
+
+Start the stack with the component-test overlay that publishes internal service
+ports `8081–8084` to `localhost`:
 
 ```bash
 docker compose -f backend/compose.yaml -f backend/compose.component-tests.yaml up --build -d --wait
+./tests/bruno/run.sh component
 ```
 
-Run the component tests, then the integration tests:
+> **Certificate note:** `run.sh` automatically trusts the local CA
+> (`--cacert infrastructure/runtime/tls/ca.crt`). When finished with component
+> tests, stop the port overlay so internal ports are no longer published to the
+> host:
+> ```bash
+> docker compose -f backend/compose.yaml down
+> docker compose -f backend/compose.yaml up -d --wait
+> ```
 
-```bash
-tests/bruno/run.sh component
-tests/bruno/run.sh gateway
-```
+### Expected Outcome
 
-`run.sh` needs Node.js, `jq` and Docker. Before the run it creates a fresh confirmed account, plays battles until one
-of its monsters earns a stat point, and starts a second registration whose confirmation code the collection submits.
-The confirmation codes are read from the auth-service logs. The HTML report is written to `tests/bruno/results/`.
+All valid (`2xx`) and invalid-input assertions pass. HTML reports are written to
+`tests/bruno/results/gateway.html` and `tests/bruno/results/component.html`
+(git-ignored).
 
-To run the requests from the Bruno or Postman app, import the collection and set the `email`, `password`,
-`registrationId` and `confirmationCode` variables by hand.
+## Running in the Bruno or Postman GUI
+
+1. Open `tests/bruno/` directly in Bruno, or import the JSON files from
+   `tests/bruno/export/` into Bruno or Postman.
+2. Select either the `gateway` or `component` environment.
+3. Configure custom CA verification using `infrastructure/runtime/tls/ca.crt`
+   (or trust the local CA in your OS store via
+   [infrastructure/tls/README.md](../../infrastructure/tls/README.md#trusting-the-local-ca-in-browsers-and-os-stores)).
+4. Set the runtime variables `email`, `password`, `registrationId`, and
+   `confirmationCode` manually before running the collection.

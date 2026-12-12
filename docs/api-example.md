@@ -4,7 +4,7 @@ A complete walkthrough of the public API through the Gateway, from creating an
 account to winning the first battle. The responses below were captured from a
 local installation; ids, stats and battle events differ on every run.
 
-Start the application as described in the [Quick start](../README.md#quick-start)
+Start the application as described in the root [README.md](../README.md#get-started)
 and run the commands from the repository root. `--cacert` trusts the local
 development CA without installing it; on Windows use `curl.exe` and
 `` ` `` instead of `\` for line breaks.
