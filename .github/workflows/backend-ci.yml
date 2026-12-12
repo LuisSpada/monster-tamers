@@ -127,8 +127,31 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
-          cache-dependency-path: backend/**/pom.xml
+
+      - name: Cache Maven repository for security scan
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-security-scan-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-security-scan-
+            setup-java-${{ runner.os }}-x64-maven-
+
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p ~/.m2
+          cat <<'EOF' > ~/.m2/settings.xml
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
 
       - name: Cache Maven Wrapper distribution
         uses: actions/cache@v4
@@ -150,7 +173,16 @@ jobs:
         working-directory: backend
         run: |
           chmod +x mvnw
-          ./mvnw --batch-mode --no-transfer-progress test-compile spotbugs:check
+          ./mvnw \
+            --batch-mode \
+            --no-transfer-progress \
+            -Dmaven.artifact.threads=2 \
+            -Daether.transport.http.retryHandler.count=5 \
+            -Daether.transport.http.retryHandler.interval=3000 \
+            -Daether.transport.http.retryHandler.intervalMax=15000 \
+            -Daether.transport.http.retryHandler.serviceUnavailable=429,500,502,503,504 \
+            test-compile \
+            spotbugs:check
 
       - name: Scan backend dependencies with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
