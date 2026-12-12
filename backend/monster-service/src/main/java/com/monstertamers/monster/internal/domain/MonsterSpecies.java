@@ -39,4 +39,6 @@ public class MonsterSpecies {
     private String traitDescription;
     @Column(name = "avatar_variant", nullable = false)
     private int avatarVariant;
+    @Column(name = "boss_only", nullable = false)
+    private boolean bossOnly;
 }

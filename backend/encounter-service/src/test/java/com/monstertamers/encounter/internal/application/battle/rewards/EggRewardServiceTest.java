@@ -76,7 +76,7 @@ class EggRewardServiceTest {
         Encounter meadow = encounter(100, List.of("Guardian"));
 
         AddedMonsterDto sturdyCub = new AddedMonsterDto(STURDY_CUB_ID, "Sturdy Cub", "Guardian", 104, 0);
-        when(monsterClient.addMonster(ACCOUNT_ID, new AddMonsterRequest("Guardian"))).thenReturn(sturdyCub);
+        when(monsterClient.addMonster(ACCOUNT_ID, new AddMonsterRequest("Guardian", false))).thenReturn(sturdyCub);
 
         Egg sturdyCubEgg = new Egg(STURDY_CUB_ID, "Sturdy Cub", "Guardian", 104, 0);
         when(eggMapper.toEgg(sturdyCub)).thenReturn(sturdyCubEgg);
@@ -86,7 +86,29 @@ class EggRewardServiceTest {
 
         // then
         assertThat(egg).isSameAs(sturdyCubEgg);
-        verify(monsterClient).addMonster(ACCOUNT_ID, new AddMonsterRequest("Guardian"));
+        verify(monsterClient).addMonster(ACCOUNT_ID, new AddMonsterRequest("Guardian", false));
+    }
+
+    @Test
+    @DisplayName("A final boss victory requests a boss-only monster drop")
+    void grant_finalBossVictory_requestsBossOnlyDrop() {
+
+        // given
+        Encounter summit = encounter(100, List.of("Guardian"));
+        summit.setFinalBoss(true);
+
+        AddedMonsterDto frostTitan = new AddedMonsterDto(STURDY_CUB_ID, "Frost Titan", "Guardian", 100, 0);
+        when(monsterClient.addMonster(ACCOUNT_ID, new AddMonsterRequest("Guardian", true))).thenReturn(frostTitan);
+
+        Egg frostTitanEgg = new Egg(STURDY_CUB_ID, "Frost Titan", "Guardian", 100, 0);
+        when(eggMapper.toEgg(frostTitan)).thenReturn(frostTitanEgg);
+
+        // when
+        Egg egg = eggRewardService.grant(ACCOUNT_ID, summit, BattleOutcome.victory);
+
+        // then
+        assertThat(egg).isSameAs(frostTitanEgg);
+        verify(monsterClient).addMonster(ACCOUNT_ID, new AddMonsterRequest("Guardian", true));
     }
 
     @Test

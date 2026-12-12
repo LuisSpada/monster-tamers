@@ -49,9 +49,9 @@ class MonsterProgressionTest {
     void spendPointIncreasesStatAndRecordsUpgrade() {
         Monster m = monster(3, 0, 1);
         StatUpgrade u = m.spendPoint(Stat.HP);
-        assertThat(m.getHp()).isEqualTo(105);
+        assertThat(m.getHp()).isEqualTo(115);
         assertThat(m.getPendingPoints()).isZero();
-        assertThat(u.getNewValue()).isEqualTo(105);
+        assertThat(u.getNewValue()).isEqualTo(115);
         assertThat(u.getLevelAtUpgrade()).isEqualTo(3);
         assertThat(m.getUpgrades()).containsExactly(u);
     }

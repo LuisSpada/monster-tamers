@@ -12,8 +12,8 @@ describe("ClassDetailPage", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Fighter" })).toBeTruthy();
     expect(screen.getByText(/Role: Damage/)).toBeTruthy();
-    expect(screen.getByText("+1 Strength")).toBeTruthy();
-    expect(screen.getByText("+5 HP")).toBeTruthy();
+    expect(screen.getByText("+3 Strength")).toBeTruthy();
+    expect(screen.getByText("+15 HP")).toBeTruthy();
 
     const owned = await screen.findByRole("link", { name: /Fierce Fox.*Lv\. 4/ });
     expect(owned.getAttribute("href")).toBe("/collection/m1");

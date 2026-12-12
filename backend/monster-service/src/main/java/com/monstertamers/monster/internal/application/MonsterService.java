@@ -1,6 +1,7 @@
 package com.monstertamers.monster.internal.application;
 
 import com.monstertamers.monster.internal.domain.Monster;
+import com.monstertamers.monster.internal.domain.MonsterClass;
 import com.monstertamers.monster.internal.domain.MonsterProgression;
 import com.monstertamers.monster.internal.domain.MonsterSpecies;
 import com.monstertamers.monster.internal.domain.Stat;
@@ -13,11 +14,15 @@ import com.monstertamers.monster.internal.persistence.MonsterSpeciesRepository;
 import com.monstertamers.monster.internal.web.dto.response.MonsterDto;
 import com.monstertamers.monster.internal.web.mapper.MonsterMapper;
 import com.monstertamers.web.error.ApiException;
+
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -81,23 +86,58 @@ public class MonsterService {
             log.info("Account {} already has monsters, starters skipped", accountId);
             return;
         }
-        List<MonsterSpecies> speciesPool = monsterSpeciesRepository.findAll();
-
-        List<Monster> starters = Stream.generate(() -> monsterGenerator.generateRandom(speciesPool))
-                .limit(STARTER_COUNT)
-                .peek(monster -> monster.setAccountId(accountId))
-                .toList();
+        List<MonsterSpecies> speciesPool = monsterSpeciesRepository.findAllByBossOnlyFalse();
+        List<Monster> starters = generateStarters(speciesPool, accountId);
 
         monsterRepository.saveAll(starters);
 
         log.info("Account {} received {} starter monsters", accountId, starters.size());
     }
 
+    private List<Monster> generateStarters(List<MonsterSpecies> speciesPool, UUID accountId) {
+        Map<MonsterClass, List<MonsterSpecies>> byClass = speciesPool.stream()
+                .collect(Collectors.groupingBy(MonsterSpecies::getMonsterClass));
+
+        MonsterClass thirdClass = ThreadLocalRandom.current().nextBoolean()
+                ? MonsterClass.SHAMAN
+                : MonsterClass.TRICKSTER;
+        List<MonsterClass> targetClasses = List.of(
+                MonsterClass.FIGHTER,
+                MonsterClass.GUARDIAN,
+                thirdClass
+        );
+
+        List<Monster> starters = new ArrayList<>(STARTER_COUNT);
+        Set<UUID> usedSpeciesIds = new HashSet<>();
+
+        for (MonsterClass targetClass : targetClasses) {
+            List<MonsterSpecies> candidates = byClass.getOrDefault(targetClass, List.of());
+            if (candidates.isEmpty() && targetClass == thirdClass) {
+                MonsterClass alternate = thirdClass == MonsterClass.SHAMAN
+                        ? MonsterClass.TRICKSTER
+                        : MonsterClass.SHAMAN;
+                candidates = byClass.getOrDefault(alternate, List.of());
+            }
+            List<MonsterSpecies> pool = candidates.isEmpty() ? speciesPool : candidates;
+            List<MonsterSpecies> unused = pool.stream()
+                    .filter(s -> s.getId() == null || !usedSpeciesIds.contains(s.getId()))
+                    .toList();
+            Monster monster = monsterGenerator.generateRandom(unused.isEmpty() ? pool : unused);
+            if (monster.getSpecies() != null && monster.getSpecies().getId() != null) {
+                usedSpeciesIds.add(monster.getSpecies().getId());
+            }
+            monster.setAccountId(accountId);
+            starters.add(monster);
+        }
+        return starters;
+    }
+
     @Transactional
     public MonsterDto addMonster(UUID accountId, AddMonsterRequest request) {
 
-        List<MonsterSpecies> speciesPool = monsterSpeciesRepository
-            .findAllByMonsterClass(request.monsterClass());
+        List<MonsterSpecies> speciesPool = request.bossOnly()
+                ? monsterSpeciesRepository.findAllByMonsterClassAndBossOnlyTrue(request.monsterClass())
+                : monsterSpeciesRepository.findAllByMonsterClassAndBossOnlyFalse(request.monsterClass());
 
         Monster monster = monsterGenerator.generateRandom(speciesPool);
         monster.setAccountId(accountId);

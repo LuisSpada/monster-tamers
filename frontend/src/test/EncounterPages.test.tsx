@@ -74,9 +74,9 @@ describe("Encounter details", () => {
     expect(screen.getByText(/Replay it to earn experience/)).toBeTruthy();
   });
 
-  it("explains that the final boss gives no egg and disables the locked action", async () => {
+  it("explains the final boss drop chance and disables the locked action", async () => {
     detail("e5");
-    expect(await screen.findByText(/never drops an egg/i)).toBeTruthy();
+    expect(await screen.findByText(/exclusive boss monster/i)).toBeTruthy();
     expect((screen.getByRole("button", { name: /Prepare for battle/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/This encounter is locked/)).toBeTruthy();
   });

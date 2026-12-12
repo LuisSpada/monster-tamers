@@ -108,11 +108,20 @@ export function BattlePreparationPage() {
                   <h2 className="mt-2 font-pixel text-2xl font-bold">{encounter.name}</h2>
                   <p className="mt-1 text-sm text-muted">
                     {encounter.opponents.length} {encounter.opponents.length === 1 ? "opponent" : "opponents"} ·{" "}
-                    {encounter.isFinalBoss ? "no egg reward" : `${encounter.eggChance}% egg chance`}
+                    {encounter.eggChance <= 0
+                      ? "no egg reward"
+                      : encounter.isFinalBoss
+                        ? `${encounter.eggChance}% boss drop chance`
+                        : `${encounter.eggChance}% egg chance`}
                   </p>
                   {encounter.status === "cleared" && (
                     <p className="mt-2 text-sm text-grass">
-                      Replay: your whole team earns experience again{encounter.isFinalBoss ? "." : ", with another chance at an egg."}
+                      Replay: your whole team earns experience again
+                      {encounter.eggChance > 0
+                        ? encounter.isFinalBoss
+                          ? ", with another chance at the boss drop."
+                          : ", with another chance at an egg."
+                        : "."}
                     </p>
                   )}
                 </Panel>

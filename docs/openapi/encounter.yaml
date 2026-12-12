@@ -27,7 +27,9 @@ paths:
       summary: Start a battle
       description: >
         Runs the battle with the given ordered team. Every team monster earns experience
-        (reduced after a defeat) and may level up; a victory can also grant an egg.
+        (reduced after a defeat) and may level up; a victory can also grant an egg (regular
+        encounters hatch non-boss class-matched eggs; Frostpeak Summit has a 25% chance to drop
+        the exclusive boss-only Frost Titan).
       parameters:
         - name: encounterId
           in: path
@@ -80,7 +82,7 @@ components:
         finalBoss: { type: boolean }
         playedAt: { type: string, format: date-time }
         outcome: { type: string, enum: [victory, defeat] }
-        rounds: { type: integer }
+        rounds: { type: integer, minimum: 1, maximum: 10 }
         participants: { type: array, items: { type: object, additionalProperties: true } }
         rewards: { $ref: '#/components/schemas/BattleRewards' }
         events: { type: array, items: { type: object, additionalProperties: true } }

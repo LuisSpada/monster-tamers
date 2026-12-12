@@ -11,4 +11,10 @@ public interface MonsterSpeciesRepository extends JpaRepository<MonsterSpecies, 
     List<MonsterSpecies> findAllByOrderByNameAsc();
 
     List<MonsterSpecies> findAllByMonsterClass(MonsterClass monsterClass);
+
+    List<MonsterSpecies> findAllByBossOnlyFalse();
+
+    List<MonsterSpecies> findAllByMonsterClassAndBossOnlyFalse(MonsterClass monsterClass);
+
+    List<MonsterSpecies> findAllByMonsterClassAndBossOnlyTrue(MonsterClass monsterClass);
 }

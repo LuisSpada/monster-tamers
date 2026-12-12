@@ -107,9 +107,18 @@ function RecordChips({ record }: { record: BattleRecord }) {
 }
 
 function RewardChips({ e }: { e: Encounter }) {
-  return e.isFinalBoss ? (
-    <span className={chip}>No egg reward</span>
-  ) : (
+  if (e.eggChance <= 0) {
+    return <span className={chip}>No egg reward</span>;
+  }
+  if (e.isFinalBoss) {
+    return (
+      <>
+        <span className={chip}><span aria-hidden>🥚</span> Boss drop {e.eggChance}%</span>
+        {e.rewardClasses.map((c) => <ClassBadge key={c} monsterClass={c} />)}
+      </>
+    );
+  }
+  return (
     <>
       <span className={chip}><span aria-hidden>🥚</span> Egg chance {e.eggChance}%</span>
       {e.rewardClasses.map((c) => <ClassBadge key={c} monsterClass={c} />)}

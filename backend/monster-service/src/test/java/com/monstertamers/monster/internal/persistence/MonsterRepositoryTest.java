@@ -84,11 +84,11 @@ class MonsterRepositoryTest {
 
         Monster reloaded = monsterRepository.findByIdAndAccountId(saved.getId(), ACCOUNT_ID).orElseThrow();
 
-        assertThat(reloaded.getHp()).isEqualTo(105);
+        assertThat(reloaded.getHp()).isEqualTo(115);
         assertThat(reloaded.getPendingPoints()).isZero();
         assertThat(reloaded.getUpgrades()).singleElement().satisfies(upgrade -> {
             assertThat(upgrade.getStat()).isEqualTo(Stat.HP);
-            assertThat(upgrade.getNewValue()).isEqualTo(105);
+            assertThat(upgrade.getNewValue()).isEqualTo(115);
             assertThat(upgrade.getLevelAtUpgrade()).isEqualTo(2);
         });
     }
