@@ -1,77 +1,76 @@
-# Local TLS
+# Local TLS & Runtime Secrets
 
-This directory contains the script used to generate local TLS certificates for
-the Monster Tamers backend.
+This directory contains the Dockerized setup tool (`Dockerfile`, invoked via the
+`tls-init` Compose service) and underlying PowerShell script
+(`generate-local-certificates.ps1`) used to generate local TLS certificates and
+per-installation runtime secrets for Monster Tamers.
 
-Generated keys, certificates, keystores, truststores and passwords are written
-to:
+All generated material is written under:
 
 ```text
-infrastructure/runtime/tls/
+infrastructure/runtime/
 ```
 
-That directory is ignored by Git and must never be committed.
+That directory is ignored by Git and must **never** be committed.
 
-## Requirements
+---
 
-The certificate-generation script requires:
+## Generate Local Certificates & Secrets
 
-- PowerShell 7 or Windows PowerShell
-- OpenSSL
-- Java `keytool`
-- Git
+### Recommended: Inside Docker (`tls-init`)
 
-Check the tools:
+No host OpenSSL, `keytool`, or PowerShell installation is required. From the
+repository root:
 
-```powershell
-openssl version
-keytool -help
-git --version
+```bash
+docker compose -f backend/compose.yaml run --rm tls-init
 ```
 
-## Generate local certificates
+- On the first run, `tls-init` generates a local development CA, per-service and
+  per-database certificates/keystores, a shared `truststore.p12`, a random TLS
+  password, and all runtime secret files (`jwt-secret.txt`,
+  `email-encryption-key.txt`, and `db-passwords/*.txt`).
+- On subsequent runs, existing files are left untouched.
+- To set a custom local TLS password instead of a random one, pass
+  `TLS_PASSWORD=<password>` (at least 12 printable ASCII characters, no spaces).
 
-From the repository root:
+### Alternative: Manual Host Script (PowerShell)
+
+If you want to generate **only** the TLS directory directly on the host, you
+need PowerShell 7 (or Windows PowerShell), OpenSSL, and Java `keytool`:
 
 ```powershell
 .\infrastructure\tls\generate-local-certificates.ps1
-```
-
-The script asks for a local password. Use at least 12 characters.
-
-To replace previously generated material:
-
-```powershell
+# Or overwrite existing certificates:
 .\infrastructure\tls\generate-local-certificates.ps1 -Force
 ```
 
-## Generated identities
+*(On Windows, OpenSSL is also bundled with Git for Windows under
+`C:\Program Files\Git\usr\bin`.)* Note that the host script only creates
+`infrastructure/runtime/tls/`; `tls-init` additionally creates `jwt-secret.txt`,
+`email-encryption-key.txt`, and `db-passwords/`.
 
-The script generates one certificate for each service and database container:
+---
 
-- `frontend`
-- `gateway-service`
-- `auth-service`
-- `player-service`
-- `monster-service`
-- `encounter-service`
-- `simulator-service`
-- `postgres`
-- `player-postgres`
-- `monster-postgres`
-- `encounter-postgres`
+## Generated Identities & Files
 
-Each certificate contains:
+One CA-signed certificate is generated for every application and database
+container:
+
+- **Application services:** `frontend`, `gateway-service`, `auth-service`,
+  `player-service`, `monster-service`, `encounter-service`, `simulator-service`
+- **PostgreSQL instances:** `postgres`, `player-postgres`, `monster-postgres`,
+  `encounter-postgres`
+
+Each certificate includes:
 
 - `extendedKeyUsage = serverAuth, clientAuth` (enabling both HTTPS server
   authentication and Mutual TLS client authentication between internal services)
-- Subject Alternative Names for the service's Docker Compose DNS name,
+- Subject Alternative Names for the container's Docker Compose DNS name,
   `localhost`, and `127.0.0.1`
 
-This permits mTLS Docker-network connections, JDBC `sslmode=verify-full`
-verification, and mTLS-validating container health checks (`curl --cert-type P12`).
-
-## Generated files
+This supports internal mTLS, JDBC `sslmode=verify-full` verification, and
+mTLS-validating container health checks (`curl --cert-type P12`).
 
 ```text
 infrastructure/runtime/
@@ -103,86 +102,134 @@ infrastructure/runtime/
     └── encounter-postgres/
 ```
 
-## Verify Git exclusion
+---
 
-```powershell
-git check-ignore -v infrastructure/runtime/tls/ca.key
-git check-ignore -v infrastructure/runtime/tls/truststore.p12
-git check-ignore -v infrastructure/runtime/tls/tls-password.txt
+## Inspect a Certificate
+
+```bash
+openssl x509 \
+  -in infrastructure/runtime/tls/gateway-service/server.crt \
+  -noout -subject -issuer -dates -ext subjectAltName
 ```
 
-All three commands must show an ignore rule.
+---
 
-Check that no generated material is staged:
+## Trusting the Local CA in Browsers and OS Stores
 
-```powershell
-git status --short
-git diff --cached --name-only |
-  Select-String "runtime/tls|\.p12$|\.key$|tls-password"
-```
+Install **only** the public CA certificate (`infrastructure/runtime/tls/ca.crt`).
+**Never** install, share, or commit the CA private key
+(`infrastructure/runtime/tls/ca.key`).
 
-The second command must produce no output.
-
-## Inspect a certificate
+### Windows (PowerShell — Chrome, Edge, PowerShell)
 
 ```powershell
-openssl x509 `
-  -in infrastructure\runtime\tls\gateway-service\server.crt `
-  -noout `
-  -subject `
-  -issuer `
-  -dates `
-  -ext subjectAltName
+Import-Certificate `
+  -FilePath infrastructure\runtime\tls\ca.crt `
+  -CertStoreLocation Cert:\CurrentUser\Root
 ```
 
-## Trusting the local CA in browsers (`https://localhost:3000`)
+Confirm installation:
 
-- **macOS (Chrome, Safari, Edge):** Import `infrastructure/runtime/tls/ca.crt`
-  into **Keychain Access** (`open infrastructure/runtime/tls/ca.crt` or
-  `security add-trusted-cert -d -r trustRoot -k ~/Library/Keychains/login.keychain-db infrastructure/runtime/tls/ca.crt`)
-  and set **Trust → Always Trust**, then restart your browser.
-- **Windows (Chrome, Edge):** Import `infrastructure\runtime\tls\ca.crt` into
-  the current user's **Trusted Root Certification Authorities** store via
-  PowerShell:
+```powershell
+Get-ChildItem Cert:\CurrentUser\Root |
+  Where-Object { $_.Subject -eq "CN=Monster Tamers Local Development CA" } |
+  Select-Object Subject, Thumbprint, NotAfter
+```
+
+### macOS (Keychain — Chrome, Safari, Edge, `curl`)
+
+```bash
+security add-trusted-cert -d -r trustRoot \
+  -k ~/Library/Keychains/login.keychain-db \
+  infrastructure/runtime/tls/ca.crt
+```
+
+Confirm installation:
+
+```bash
+security find-certificate -c "Monster Tamers Local Development CA" -p \
+  ~/Library/Keychains/login.keychain-db | \
+  openssl x509 -noout -subject -fingerprint -enddate
+```
+
+### Linux (System Store + Chromium/Chrome NSS)
+
+System trust store (for CLI tools such as `curl`):
+
+```bash
+sudo cp infrastructure/runtime/tls/ca.crt /usr/local/share/ca-certificates/monster-tamers-ca.crt
+sudo update-ca-certificates
+openssl x509 -in /etc/ssl/certs/monster-tamers-ca.pem -noout -subject -fingerprint -enddate
+```
+
+Chromium-based browsers (Chrome, Chromium, Edge) read `~/.pki/nssdb` instead of
+the system store. Import via `chrome://settings/certificates` → **Authorities →
+Import...** (check *"Trust this certificate for identifying websites"*), or via
+`certutil` (`libnss3-tools`):
+
+```bash
+sudo apt-get install -y libnss3-tools
+certutil -d sql:$HOME/.pki/nssdb -A -t "CT,C,C" \
+  -n "Monster Tamers Local Development CA" \
+  -i infrastructure/runtime/tls/ca.crt
+certutil -d sql:$HOME/.pki/nssdb -L | grep "Monster Tamers"
+```
+
+### Firefox (Windows, macOS, Linux)
+
+Firefox maintains its own NSS certificate store (`cert9.db`) on all platforms:
+
+1. Open `about:preferences#privacy` → **Certificates → View Certificates →
+   Authorities → Import...**
+2. Select `infrastructure/runtime/tls/ca.crt` and check **"Trust this CA to
+   identify websites"**.
+3. Fully quit (`Cmd+Q` / `Ctrl+Q`) and reopen Firefox.
+
+---
+
+## Regenerating the CA (Removing the Old Entry)
+
+If `infrastructure/runtime/tls/` is deleted and regenerated, a brand-new CA is
+created. Delete the obsolete CA entry **before** importing the new `ca.crt` to
+avoid certificate errors such as `SEC_ERROR_BAD_SIGNATURE`:
+
+- **Windows (PowerShell):**
   ```powershell
+  Get-ChildItem Cert:\CurrentUser\Root |
+    Where-Object { $_.Subject -eq "CN=Monster Tamers Local Development CA" } |
+    Remove-Item
   Import-Certificate -FilePath infrastructure\runtime\tls\ca.crt -CertStoreLocation Cert:\CurrentUser\Root
   ```
-  (Or double-click `ca.crt` → **Install Certificate** → **Current User** →
-  **Trusted Root Certification Authorities**), then restart your browser.
-- **Linux (Chrome, Chromium, Edge):** System CA updates (`update-ca-certificates`)
-  apply to CLI tools, while Chromium-based browsers read the per-user NSS store
-  (`~/.pki/nssdb`). Import `infrastructure/runtime/tls/ca.crt` via
-  `chrome://settings/certificates` → **Authorities → Import...** (check
-  **"Trust this certificate for identifying websites"**), or with `certutil`
-  (`libnss3-tools`):
+- **macOS:**
   ```bash
-  certutil -d sql:$HOME/.pki/nssdb -A -t "CT,C,C" -n "Monster Tamers Local Development CA" -i infrastructure/runtime/tls/ca.crt
+  security delete-certificate -c "Monster Tamers Local Development CA" ~/Library/Keychains/login.keychain-db
+  security add-trusted-cert -d -r trustRoot -k ~/Library/Keychains/login.keychain-db infrastructure/runtime/tls/ca.crt
   ```
-  Then restart your browser.
-- **Firefox (Windows, macOS, Linux):** Firefox maintains its own NSS certificate
-  store (`cert9.db`) on all platforms. Open `about:preferences#privacy` →
-  **Certificates → View Certificates → Authorities → Import...**, select
-  `infrastructure/runtime/tls/ca.crt`, check **"Trust this CA to identify
-  websites"**, and fully quit (`Cmd + Q` / `Ctrl + Q`) and reopen Firefox.
+- **Linux (System + Chromium NSS):**
+  ```bash
+  sudo rm -f /usr/local/share/ca-certificates/monster-tamers-ca.crt
+  sudo update-ca-certificates --fresh
+  sudo cp infrastructure/runtime/tls/ca.crt /usr/local/share/ca-certificates/monster-tamers-ca.crt
+  sudo update-ca-certificates
 
-### If `ca.crt` must be regenerated, the obsolete CA must be deleted before reimporting.
-- **Windows:** 
-  ```powershell
-  Get-ChildItem Cert:\CurrentUser\Root | Where-Object { $_.Subject -eq "CN=Monster Tamers Local Development CA" } | Remove-Item
-  ```
-  (or certmgr.msc → Trusted Root Certification Authorities → Certificates).
-- **Linux (Chromium NSS):** 
-  ```bash
   certutil -d sql:$HOME/.pki/nssdb -D -n "Monster Tamers Local Development CA"
-  ``` 
-  (or delete it in chrome://settings/certificates → Authorities).
+  certutil -d sql:$HOME/.pki/nssdb -A -t "CT,C,C" \
+    -n "Monster Tamers Local Development CA" \
+    -i infrastructure/runtime/tls/ca.crt
+  ```
+- **Firefox (all OSes):**
+  Delete the old `Monster Tamers Local Development CA` entry under
+  `about:preferences#privacy` → **View Certificates → Authorities** (and any
+  saved `localhost:3000`/`localhost:8080` entries under **Servers**), import the
+  new `ca.crt`, and fully quit/reopen Firefox.
 
-- **Firefox (all OSes):** 
-  Delete the old entry under `about:preferences#privacy` → View Certificates → Authorities (and any `localhost:3000/8080` entries under Servers) before restarting.
+---
 
-## Security
+## Security Notes
 
-These certificates are for local development only.
-
-Deployment environments must provide certificates and passwords through their
-own secret-management system. Do not deploy the generated local CA private key.
+- Locally generated certificates and secrets are strictly for local development
+  and evaluation.
+- Production deployments must obtain certificates and credentials from the
+  deployment platform or a dedicated secret manager (e.g., Kubernetes Secrets +
+  cert-manager, Vault, AWS/Azure Key Vault). Never deploy `ca.key` or local
+  PKCS#12 stores.
