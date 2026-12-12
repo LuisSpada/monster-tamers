@@ -1,0 +1,39 @@
+meta {
+  name: Get progress - after battle
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{playerUrl}}/api/players/me/progress
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  bru.setVar("progressAfter", JSON.stringify(res.getBody()));
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("counts the outcome", function() {
+    const before = JSON.parse(bru.getVar("progressBefore"));
+    const victory = JSON.parse(bru.getVar("rewardBattle")).outcome === "victory";
+    expect(res.getBody().wins).to.equal(before.wins + (victory ? 1 : 0));
+    expect(res.getBody().losses).to.equal(before.losses + (victory ? 0 : 1));
+  });
+
+  test("matches the collection and team", function() {
+    const monsters = JSON.parse(bru.getVar("monstersAfter"));
+    expect(res.getBody().collectionSize).to.equal(monsters.length);
+    expect(res.getBody().teamSize).to.equal(JSON.parse(bru.getVar("teamMonsterIds")).length);
+    expect(res.getBody().pendingPoints).to.equal(monsters.reduce((sum, m) => sum + m.pendingPoints, 0));
+  });
+}

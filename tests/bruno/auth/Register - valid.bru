@@ -18,6 +18,10 @@ body:json {
   }
 }
 
+script:post-response {
+  bru.setVar("newRegistrationId", res.getBody().registrationId);
+}
+
 tests {
   test("responds with 202", function() {
     expect(res.getStatus()).to.equal(202);

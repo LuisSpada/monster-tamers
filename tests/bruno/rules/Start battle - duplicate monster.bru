@@ -1,0 +1,31 @@
+meta {
+  name: Start battle - duplicate monster
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{encounterUrl}}/api/encounters/{{encounterId}}/battles
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "monsterIds": ["{{monsterId}}", "{{monsterId}}"]
+  }
+}
+
+tests {
+  test("responds with 422", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: Create player - missing account id
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{playerUrl}}/internal/players
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{internalToken}}
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("responds with 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.equal("common.validation_failed");
+  });
+}

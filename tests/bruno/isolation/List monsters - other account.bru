@@ -1,0 +1,32 @@
+meta {
+  name: List monsters - other account
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherAccessToken}}
+}
+
+script:post-response {
+  bru.setVar("otherMonsterId", res.getBody()[0].id);
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("contains none of the first account's monsters", function() {
+    const foreign = JSON.parse(bru.getVar("teamMonsterIds"));
+    const own = res.getBody().map(monster => monster.id);
+    expect(own).to.not.be.empty;
+    expect(own.filter(id => foreign.includes(id))).to.be.empty;
+  });
+}

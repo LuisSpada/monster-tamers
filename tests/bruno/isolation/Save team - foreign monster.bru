@@ -1,0 +1,31 @@
+meta {
+  name: Save team - foreign monster
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{monsterUrl}}/api/monsters/team
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherAccessToken}}
+}
+
+body:json {
+  {
+    "monsterIds": ["{{monsterId}}"]
+  }
+}
+
+tests {
+  test("responds with 422", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.equal("team.monster_not_owned");
+  });
+}

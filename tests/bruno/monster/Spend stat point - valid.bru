@@ -29,4 +29,9 @@ tests {
     expect(res.getBody().id).to.equal(bru.getVar("levelledMonsterId"));
     expect(res.getBody().upgrades).to.be.an("array").that.is.not.empty;
   });
+
+  test("applies the upgrade", function() {
+    expect(res.getBody().pendingPoints).to.equal(Number(bru.getVar("levelledPoints")) - 1);
+    expect(res.getBody().stats.strength).to.equal(Number(bru.getVar("levelledStrength")) + 3);
+  });
 }

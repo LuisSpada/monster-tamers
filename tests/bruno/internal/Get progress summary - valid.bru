@@ -1,0 +1,30 @@
+meta {
+  name: Get progress summary - valid
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{encounterUrl}}/internal/accounts/11111111-1111-1111-1111-111111111111/progress-summary
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{internalToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns an empty record for an unknown account", function() {
+    const summary = res.getBody();
+    expect(summary.wins).to.equal(0);
+    expect(summary.losses).to.equal(0);
+    expect(summary.encountersCleared).to.equal(0);
+    expect(summary.encountersTotal).to.be.above(0);
+    expect(summary.finalBossDefeated).to.equal(false);
+  });
+}

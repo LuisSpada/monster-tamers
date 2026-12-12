@@ -30,6 +30,10 @@ tests {
   });
 
   test("returns the battle result", function() {
-    expect(res.getBody().outcome).to.be.a("string");
+    expect(res.getBody().outcome).to.be.oneOf(["victory", "defeat"]);
+  });
+
+  test("fights with the submitted team", function() {
+    expect(res.getBody().participants.map(p => p.monsterId)).to.deep.equal(JSON.parse(bru.getVar("teamMonsterIds")));
   });
 }

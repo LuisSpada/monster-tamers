@@ -1,0 +1,31 @@
+meta {
+  name: List encounters - other account
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{encounterUrl}}/api/encounters
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherAccessToken}}
+}
+
+script:post-response {
+  bru.setVar("lockedEncounterId", res.getBody().find(encounter => encounter.order === 2).id);
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("does not inherit unlocked encounters", function() {
+    const byOrder = res.getBody().slice().sort((a, b) => a.order - b.order);
+    expect(byOrder[0].status).to.equal("available");
+    expect(byOrder[1].status).to.equal("locked");
+  });
+}

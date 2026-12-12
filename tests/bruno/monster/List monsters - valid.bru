@@ -18,6 +18,9 @@ script:post-response {
   bru.setVar("monsterId", res.getBody()[0].id);
   bru.setVar("teamMonsterIds", JSON.stringify(res.getBody().slice(0, 3).map(monster => monster.id)));
   bru.setVar("levelledMonsterId", res.getBody().find(monster => monster.pendingPoints > 0).id);
+  const levelled = res.getBody().find(monster => monster.pendingPoints > 0);
+  bru.setVar("levelledPoints", levelled.pendingPoints);
+  bru.setVar("levelledStrength", levelled.stats.strength);
 }
 
 tests {

@@ -1,0 +1,31 @@
+meta {
+  name: Save team - four monsters
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{monsterUrl}}/api/monsters/team
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "monsterIds": ["{{monsterId}}", "00000000-0000-0000-0000-000000000000", "10000000-0000-0000-0000-000000000000", "20000000-0000-0000-0000-000000000000"]
+  }
+}
+
+tests {
+  test("responds with 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.equal("common.validation_failed");
+  });
+}

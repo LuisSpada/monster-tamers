@@ -1,0 +1,32 @@
+meta {
+  name: Login - other account
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{authUrl}}/api/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{otherEmail}}",
+    "password": "{{password}}"
+  }
+}
+
+script:post-response {
+  bru.setVar("otherAccessToken", res.getBody().accessToken);
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns its own access token", function() {
+    expect(res.getBody().accessToken).to.be.a("string").and.not.equal(bru.getVar("accessToken"));
+  });
+}
