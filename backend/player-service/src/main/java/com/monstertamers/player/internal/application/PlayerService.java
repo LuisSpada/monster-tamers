@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class PlayerService {
 
+    private static final int MAX_NICKNAME_ATTEMPTS = 20;
+
     private final PlayerRepository playerRepository;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -30,20 +32,32 @@ public class PlayerService {
             return existing.get();
         }
 
-        String nickname;
-        do {
+        for (int attempt = 0; attempt < MAX_NICKNAME_ATTEMPTS; attempt++) {
+            String nickname = generateNickname(attempt);
+            int inserted = playerRepository.insertIfAbsent(UUID.randomUUID(), accountId, nickname);
+            if (inserted == 1) {
+                Player saved = playerRepository.findByAccountId(accountId)
+                        .orElseThrow(() -> new IllegalStateException("Inserted player not found for account " + accountId));
+                eventPublisher.publishEvent(new PlayerCreatedEvent(saved.getAccountId()));
+                log.info("Player {} created for account {}", saved.getId(), accountId);
+                return saved;
+            }
+
+            Optional<Player> concurrent = playerRepository.findByAccountId(accountId);
+            if (concurrent.isPresent()) {
+                log.debug("Player for account {} was created concurrently", accountId);
+                return concurrent.get();
+            }
+        }
+
+        throw new IllegalStateException("Could not allocate a unique nickname for account " + accountId);
+    }
+
+    private String generateNickname(int attempt) {
+        if (attempt < MAX_NICKNAME_ATTEMPTS - 5) {
             int number = ThreadLocalRandom.current().nextInt(1000, 10000);
-            nickname = "Tamer-" + number;
-        } while (playerRepository.existsByNickname(nickname));
-
-        Player player = new Player();
-        player.setAccountId(accountId);
-        player.setNickname(nickname);
-        Player saved = playerRepository.save(player);
-
-        eventPublisher.publishEvent(new PlayerCreatedEvent(saved.getAccountId()));
-
-        log.info("Player {} created for account {}", saved.getId(), accountId);
-        return saved;
+            return "Tamer-" + number;
+        }
+        return "Tamer-" + UUID.randomUUID().toString().substring(0, 8);
     }
 }

@@ -2,9 +2,11 @@ package com.monstertamers.player.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.monstertamers.player.api.PlayerCreatedEvent;
@@ -41,41 +43,60 @@ class PlayerServiceTest {
 
         assertThat(result).isSameAs(existing);
         verify(playerRepository).findByAccountId(accountId);
+        verify(playerRepository, never()).insertIfAbsent(any(), any(), anyString());
         verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
     void createIfMissing_missingAccount_savesPlayerWithGeneratedNickname() {
         UUID accountId = UUID.randomUUID();
-        when(playerRepository.findByAccountId(accountId)).thenReturn(Optional.empty());
-        when(playerRepository.existsByNickname(org.mockito.ArgumentMatchers.anyString()))
-                .thenReturn(false);
-        when(playerRepository.save(org.mockito.ArgumentMatchers.any(Player.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        Player saved = player(accountId, "Tamer-4321");
+        when(playerRepository.findByAccountId(accountId))
+            .thenReturn(Optional.empty())
+            .thenReturn(Optional.of(saved));
+        when(playerRepository.insertIfAbsent(any(UUID.class), eq(accountId), anyString()))
+                .thenReturn(1);
 
         Player result = playerService.createIfMissing(accountId);
 
-        assertThat(result.getAccountId()).isEqualTo(accountId);
-        assertThat(result.getNickname()).matches("Tamer-\\d{4}");
-        verify(playerRepository).save(result);
+        assertThat(result).isSameAs(saved);
+        verify(playerRepository).insertIfAbsent(any(UUID.class), eq(accountId), anyString());
         verify(eventPublisher).publishEvent(new PlayerCreatedEvent(accountId));
     }
 
     @Test
     void createIfMissing_takenNickname_generatesAnotherNickname() {
         UUID accountId = UUID.randomUUID();
-        when(playerRepository.findByAccountId(accountId)).thenReturn(Optional.empty());
-        when(playerRepository.existsByNickname(org.mockito.ArgumentMatchers.anyString()))
-                .thenReturn(true, false);
-        when(playerRepository.save(org.mockito.ArgumentMatchers.any(Player.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        Player saved = player(accountId, "Tamer-5678");
+        when(playerRepository.findByAccountId(accountId))
+            .thenReturn(Optional.empty())
+            .thenReturn(Optional.empty())
+            .thenReturn(Optional.of(saved));
+        when(playerRepository.insertIfAbsent(any(UUID.class), eq(accountId), anyString()))
+                .thenReturn(0, 1);
 
         Player result = playerService.createIfMissing(accountId);
 
-        assertThat(result.getNickname()).matches("Tamer-\\d{4}");
+        assertThat(result).isSameAs(saved);
         verify(playerRepository, times(2))
-                .existsByNickname(org.mockito.ArgumentMatchers.anyString());
-        verify(playerRepository).save(result);
+                .insertIfAbsent(any(UUID.class), eq(accountId), anyString());
+        verify(eventPublisher).publishEvent(new PlayerCreatedEvent(accountId));
+    }
+
+    @Test
+    void createIfMissing_concurrentCreation_returnsExistingWithoutDuplicateEvent() {
+        UUID accountId = UUID.randomUUID();
+        Player concurrent = player(accountId, "Tamer-9999");
+        when(playerRepository.findByAccountId(accountId))
+            .thenReturn(Optional.empty())
+            .thenReturn(Optional.of(concurrent));
+        when(playerRepository.insertIfAbsent(any(UUID.class), eq(accountId), anyString()))
+                .thenReturn(0);
+
+        Player result = playerService.createIfMissing(accountId);
+
+        assertThat(result).isSameAs(concurrent);
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     private Player player(UUID accountId, String nickname) {
