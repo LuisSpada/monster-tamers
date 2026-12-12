@@ -20,7 +20,7 @@ describe("MonsterDetailPage", () => {
   it("spends a stat point and confirms it", async () => {
     render("m1");
     fireEvent.click(await screen.findByRole("button", { name: "Increase Strength" }));
-    expect(await screen.findByText(/Strength increased to 17/)).toBeTruthy();
+    expect(await screen.findByText(/Strength increased to 19/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Increase Strength" })).toBeNull();
     expect(screen.getByText(/No unspent stat points/)).toBeTruthy();
   });

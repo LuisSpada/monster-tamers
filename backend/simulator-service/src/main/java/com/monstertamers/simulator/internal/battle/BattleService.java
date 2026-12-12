@@ -28,14 +28,15 @@ public class BattleService {
     private static final int GUARDIAN_ARMOR_DAMAGE_PERCENT = 85;
     private static final int SHIELD_WALL_DAMAGE_PERCENT = 75;
     private static final int SHIELD_WALL_DURATION_ROUNDS = 2;
-    private static final int SHIELD_WALL_COOLDOWN_ROUNDS = 3;
+    private static final int SHIELD_WALL_COOLDOWN_ROUNDS = 4;
+    private static final int SHAMAN_ATTACK_DAMAGE_PERCENT = 80;
     private static final int SHAMAN_HEAL_THRESHOLD_PERCENT = 85;
     private static final int SHAMAN_HEAL_COOLDOWN_ROUNDS = 2;
     private static final int HEAL_RECOVERY_ROUNDS = 2;
     private static final int TRICKSTER_CONTROL_COOLDOWN_ROUNDS = 2;
     private static final int BLIND_ACCURACY_PENALTY = 20;
     private static final int BLIND_DURATION_ROUNDS = 2;
-    private static final int CONTROL_IMMUNITY_ROUNDS = 2;
+    private static final int CONTROL_IMMUNITY_ROUNDS = 3;
 
     public BattleResponse simulate(
             BattleRequest request
@@ -412,7 +413,7 @@ public class BattleService {
     ) {
         int variation = (rollPercent(seed, rollKey(round, turnIndex, attacker, 3)) % 7) - 3;
 
-        int attack = attacker.strength() + attacker.level() * 2;
+        int attack = attacker.strength() * 2 + attacker.level() * 2;
         int defence = defender.level() + defender.agility() / 12;
 
         int damage = Math.max(1, attack - defence + variation);
@@ -420,6 +421,10 @@ public class BattleService {
         if (attacker.combatClass() == CombatClass.FIGHTER
                 && attacker.remainingHp() * 100 >= attacker.maxHp() * FIGHTER_HEALTHY_THRESHOLD_PERCENT) {
             damage = Math.max(1, (damage * FIGHTER_HEALTHY_DAMAGE_PERCENT + 50) / 100);
+        }
+
+        if (attacker.combatClass() == CombatClass.SHAMAN) {
+            damage = Math.max(1, (damage * SHAMAN_ATTACK_DAMAGE_PERCENT) / 100);
         }
 
         if (critical) {
@@ -658,9 +663,10 @@ public class BattleService {
         int agility = combatClass.enemyAgility(level);
 
         if (finalBoss) {
-            strength = (strength * 175) / 100;
-            hp = (hp * 175) / 100;
-            accuracy = Math.min(95, accuracy + 12);
+            strength = (strength * 230) / 100;
+            hp = (hp * 200) / 100;
+            accuracy = Math.min(95, accuracy + 25);
+            agility = agility + 10;
         }
 
         return new Combatant(

@@ -433,9 +433,9 @@ Each of the four classes has a distinct tactical role, with anti-stacking guards
 | Class | Role | Passive / Targeting | Active Ability & Anti-Stacking Guard |
 |---|---|---|---|
 | **Fighter** | Offense & execution | **+12%** bonus crit chance; **+15%** damage while at `≥ 75%` HP. Prioritizes enemies below `50%` HP before Guardians. | Always takes offensive actions. |
-| **Guardian** | Frontline tank | Takes **15% less** incoming damage (`×0.85`). Draws enemy attacks unless a Fighter spots a `< 50%` HP execute target. | **Shield Wall** (3-round cooldown): reduces incoming damage for all living allies by **25%** (`×0.75`) for **2 rounds**. Will not cast if any ally already has an active shield. |
-| **Shaman** | Support & sustain | Standard targeting (Guardians first, then first living enemy). | **Healing Aura** (2-round cooldown): heals the most wounded eligible ally below **85% HP** for `10 + Strength + 2 × Level` HP. Healed targets enter a **2-round recovery window** preventing consecutive heals. |
-| **Trickster** | Disruption & debuff | Standard targeting when attacking. | **Disruption** (2-round cooldown): targets the highest-threat eligible enemy (`Strength + 2 × Level`) using an Accuracy-vs-Agility roll. On hit, the target **loses its next turn** and is **Blinded (`-20` Accuracy)** for **2 rounds**, then gains **2 rounds of control immunity**. |
+| **Guardian** | Frontline tank | Takes **15% less** incoming damage (`×0.85`). Draws enemy attacks unless a Fighter spots a `< 50%` HP execute target. | **Shield Wall** (4-round cooldown): reduces incoming damage for all living allies by **25%** (`×0.75`) for **2 rounds**. Will not cast if any ally already has an active shield. |
+| **Shaman** | Support & sustain | Deals **20% less** basic-attack damage (`×0.80`) as a support trade-off; standard targeting (Guardians first, then first living enemy). | **Healing Aura** (2-round cooldown): heals the most wounded eligible ally below **85% HP** for `10 + Strength + 2 × Level` HP. Healed targets enter a **2-round recovery window** preventing consecutive heals. |
+| **Trickster** | Disruption & debuff | Standard targeting when attacking. | **Disruption** (2-round cooldown): targets the highest-threat eligible enemy (`Strength + 2 × Level`) using an Accuracy-vs-Agility roll. On hit, the target **loses its next turn** and is **Blinded (`-20` Accuracy)** for **2 rounds**, then gains **2 full rounds of control immunity**. |
 
 ### Combat resolution
 
@@ -449,12 +449,12 @@ Battles are resolved server-side by the stateless **Simulator Service** and are 
   - `critChance = clamp(5 + max(0, Accuracy - 50) / 5 + Agility / 20 + (+12 if Fighter), 5%, 40%)`
   - Critical hits deal **150% damage** (at least `+1` over a normal hit).
 - **Damage calculation:**
-  - `attack = Strength + 2 × Level`
+  - `attack = 2 × Strength + 2 × Level`
   - `defence = Level + floor(Agility / 12)`
   - `baseDamage = max(1, attack - defence + variation)` with deterministic `variation ∈ [-3, +3]`
-  - Modifiers then apply in order: Fighter healthy bonus (`×115%`), critical hit (`×150%`), Guardian armor (`×85%`), and Shield Wall (`×75%`), floored at `1`.
+  - Modifiers then apply in order: Fighter healthy bonus (`×115%`), Shaman attack trade-off (`×80%`), critical hit (`×150%`), Guardian armor (`×85%`), and Shield Wall (`×75%`), floored at `1`.
 - **Round limit & tiebreaker:** Battles run for at most **10 rounds**. Eliminating all opposing monsters wins immediately. If both sides still have living monsters after Round 10, the side with the higher remaining total HP percentage wins, evaluated with exact integer arithmetic (`playerRemainingHp × enemyMaxHp ≥ enemyRemainingHp × playerMaxHp`; exact ties favor the player).
-- **Boss scaling:** Final boss encounters scale opponent stats by **×175% Strength**, **×175% HP**, and **+12 Accuracy** (capped at `95`) on top of class-scaled enemy baselines.
+- **Boss scaling:** Final boss encounters scale opponent stats by **×230% Strength**, **×200% HP**, **+25 Accuracy** (capped at `95`), and **+10 Agility** on top of class-scaled enemy baselines.
 
 ### Encounters, XP, leveling & egg drops
 
@@ -470,10 +470,8 @@ Encounters unlock sequentially — clearing an encounter permanently marks it `c
 
 - **XP & Talent:** Every participating team monster earns `baseXp = 30 + encounterOrder × 10` on victory (`25%` rounded on defeat), multiplied by its Talent: `round(baseXp × Talent / 100)`.
 - **Leveling & stat points:** Reaching Level `L + 1` requires `L × 100` XP up to the maximum **Level 10** (where XP resets to `0`). Each level gained grants **+1 pending stat point**, which can be permanently spent on:
-  - **+1 Strength**, **+1 Agility**, **+1 Accuracy** (capped at `100`), or **+5 HP**.
+  - **+3 Strength**, **+4 Agility**, **+4 Accuracy** (capped at `100`), or **+15 HP**.
 - **Egg rewards:** Rolled on victory only. Regular encounters hatch a random non-boss species from the encounter's reward classes; **Frostpeak Summit** exclusively drops the boss-only **Frost Titan** at a 25% chance.
-
-## APPLICATION SETUP
 
 ## APPLICATION SETUP
 

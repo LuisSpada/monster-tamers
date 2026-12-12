@@ -52,10 +52,10 @@ export const STAT_LABELS: Record<StatKey, string> = {
 };
 
 export const STAT_POINT_INCREMENT: Record<StatKey, number> = {
-  strength: 1,
-  hp: 5,
-  accuracy: 1,
-  agility: 1,
+  strength: 3,
+  hp: 15,
+  accuracy: 4,
+  agility: 4,
 };
 
 /** Upper bound used only to scale the stat bars visually. */

@@ -18,27 +18,27 @@ class BattleBalanceTest {
 
     @Test
     void starterTriosReliablyClearMeadowScouts() {
-        int shamanTrioWins = countWins(meadowScouts(), seed -> starterShamanTrio(1, seed), 10);
-        int tricksterTrioWins = countWins(meadowScouts(), seed -> starterTricksterTrio(1, seed), 10);
+        int shamanTrioKoWins = countKnockoutWins(meadowScouts(), seed -> starterShamanTrio(1, seed), 10);
+        int tricksterTrioKoWins = countKnockoutWins(meadowScouts(), seed -> starterTricksterTrio(1, seed), 10);
 
-        assertThat(shamanTrioWins).isGreaterThanOrEqualTo(9);
-        assertThat(tricksterTrioWins).isGreaterThanOrEqualTo(9);
+        assertThat(shamanTrioKoWins).isGreaterThanOrEqualTo(9);
+        assertThat(tricksterTrioKoWins).isGreaterThanOrEqualTo(9);
     }
 
     @Test
     void levelTwoStarterTrioClearsOldQuarry() {
-        int wins = countWins(oldQuarry(), seed -> starterShamanTrio(2, seed), 10);
+        int koWins = countKnockoutWins(oldQuarry(), seed -> starterShamanTrio(2, seed), 10);
 
-        assertThat(wins).isGreaterThanOrEqualTo(8);
+        assertThat(koWins).isGreaterThanOrEqualTo(8);
     }
 
     @Test
     void mistyForestPunishesLevelOneTeamButRewardsLevelFiveTeam() {
         int levelOneWins = countWins(mistyForest(), seed -> starterShamanTrio(1, seed), 10);
-        int levelFiveWins = countWins(mistyForest(), seed -> starterShamanTrio(5, seed), 10);
+        int levelFiveKoWins = countKnockoutWins(mistyForest(), seed -> starterShamanTrio(5, seed), 10);
 
         assertThat(levelOneWins).isLessThanOrEqualTo(2);
-        assertThat(levelFiveWins).isGreaterThanOrEqualTo(8);
+        assertThat(levelFiveKoWins).isGreaterThanOrEqualTo(8);
     }
 
     @Test
@@ -51,12 +51,12 @@ class BattleBalanceTest {
     }
 
     @Test
-    void leveledBalancedTeamsDefeatFrostTitan() {
-        int shamanTrioWins = countWins(frostpeakSummit(), seed -> starterShamanTrio(10, seed), 10);
-        int tricksterTrioWins = countWins(frostpeakSummit(), seed -> starterTricksterTrio(10, seed), 10);
+    void leveledBalancedTeamsDefeatFrostTitanByKnockout() {
+        int shamanTrioKoWins = countKnockoutWins(frostpeakSummit(), seed -> starterShamanTrio(10, seed), 10);
+        int tricksterTrioKoWins = countKnockoutWins(frostpeakSummit(), seed -> starterTricksterTrio(10, seed), 10);
 
-        assertThat(shamanTrioWins).isGreaterThanOrEqualTo(9);
-        assertThat(tricksterTrioWins).isGreaterThanOrEqualTo(9);
+        assertThat(shamanTrioKoWins).isGreaterThanOrEqualTo(9);
+        assertThat(tricksterTrioKoWins).isGreaterThanOrEqualTo(9);
     }
 
     @Test
@@ -82,6 +82,27 @@ class BattleBalanceTest {
             }
         }
         return wins;
+    }
+
+    private int countKnockoutWins(
+            BattleRequest.EncounterInput encounter,
+            java.util.function.IntFunction<List<BattleRequest.MonsterInput>> teamFactory,
+            int trials
+    ) {
+        int koWins = 0;
+        int enemyCount = encounter.opponents().size();
+        for (int trial = 1; trial <= trials; trial++) {
+            BattleResponse response = battleService.simulate(
+                    new BattleRequest(encounter, teamFactory.apply(trial))
+            );
+            long defeatedEnemies = response.events().stream()
+                    .filter(event -> "player".equals(event.side()) && "defeat".equals(event.kind()))
+                    .count();
+            if ("victory".equals(response.outcome()) && defeatedEnemies == enemyCount) {
+                koWins++;
+            }
+        }
+        return koWins;
     }
 
     private List<BattleRequest.MonsterInput> starterShamanTrio(int level, int seedOffset) {
@@ -129,7 +150,7 @@ class BattleBalanceTest {
                 "Fierce Fox",
                 "Fighter",
                 level,
-                new BattleRequest.StatsInput(15 + strengthPoints, 100 + hpPoints * 5, 62, 42)
+                new BattleRequest.StatsInput(15 + strengthPoints * 3, 100 + hpPoints * 15, 62, 42)
         );
     }
 
@@ -142,7 +163,7 @@ class BattleBalanceTest {
                 "Sturdy Cub",
                 "Guardian",
                 level,
-                new BattleRequest.StatsInput(9 + strengthPoints, 140 + hpPoints * 5, 55, 30)
+                new BattleRequest.StatsInput(9 + strengthPoints * 3, 140 + hpPoints * 15, 55, 30)
         );
     }
 
@@ -155,7 +176,7 @@ class BattleBalanceTest {
                 "Calm Drake",
                 "Shaman",
                 level,
-                new BattleRequest.StatsInput(6 + strengthPoints, 92 + hpPoints * 5, 65, 42)
+                new BattleRequest.StatsInput(6 + strengthPoints * 3, 92 + hpPoints * 15, 65, 42)
         );
     }
 
@@ -168,7 +189,7 @@ class BattleBalanceTest {
                 "Sly Raccoon",
                 "Trickster",
                 level,
-                new BattleRequest.StatsInput(8 + strengthPoints, 85, 70, 60 + agilityPoints)
+                new BattleRequest.StatsInput(8 + strengthPoints * 3, 85, 70, 60 + agilityPoints * 4)
         );
     }
 

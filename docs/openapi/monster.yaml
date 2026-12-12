@@ -67,8 +67,8 @@ paths:
       summary: Spend one pending stat point on a monster
       description: >
         Consumes one pending stat point (earned by levelling up) and increases the chosen stat
-        permanently: +1 strength, accuracy (capped at 100) or agility, +5 hp. The upgrade is added
-        to the monster's upgrade history.
+        permanently: +3 strength, +4 accuracy (capped at 100), +4 agility, or +15 hp. The upgrade
+        is added to the monster's upgrade history.
       parameters:
         - name: monsterId
           in: path

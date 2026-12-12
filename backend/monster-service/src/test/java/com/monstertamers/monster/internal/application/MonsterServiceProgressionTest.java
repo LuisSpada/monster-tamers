@@ -55,7 +55,7 @@ class MonsterServiceProgressionTest {
 
         monsterService.spendStatPoint(FIRST_ID, ACCOUNT_ID, Stat.HP);
 
-        assertThat(monster.getHp()).isEqualTo(105);
+        assertThat(monster.getHp()).isEqualTo(115);
         assertThat(monster.getPendingPoints()).isZero();
         assertThat(monster.getUpgrades()).hasSize(1);
     }

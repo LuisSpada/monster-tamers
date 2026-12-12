@@ -17,8 +17,9 @@ public final class MonsterProgression {
     /** How much one stat point adds. */
     public static int increment(Stat stat) {
         return switch (stat) {
-            case STRENGTH, ACCURACY, AGILITY -> 1;
-            case HP -> 5;
+            case STRENGTH -> 3;
+            case HP -> 15;
+            case ACCURACY, AGILITY -> 4;
         };
     }
 
