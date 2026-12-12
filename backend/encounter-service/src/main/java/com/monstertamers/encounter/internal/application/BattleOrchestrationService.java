@@ -22,13 +22,16 @@ import com.monstertamers.encounter.internal.web.dto.response.BattleResultDto;
 import com.monstertamers.web.error.ApiException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 @Slf4j
@@ -47,8 +50,8 @@ public class BattleOrchestrationService {
     private final ApplicationEventPublisher eventPublisher;
     private final BattleHistoryService battleHistoryService;
     private final BattleRewardService battleRewardService;
+    private final TransactionOperations transactionOperations;
 
-    @Transactional
     public BattleResultDto startBattle(
             UUID accountId,
             UUID encounterId,
@@ -56,31 +59,7 @@ public class BattleOrchestrationService {
     ) {
         validateTeam(request.monsterIds());
 
-        Encounter encounter = encounterRepository
-                .findById(encounterId)
-                .orElseThrow(() ->
-                        new ApiException(
-                                EncounterErrorCode
-                                        .ENCOUNTER_NOT_FOUND
-                        )
-                );
-
-        EncounterStatus status = resolveStatus(
-                accountId,
-                encounter
-        );
-
-        if (status == EncounterStatus.locked) {
-            throw new ApiException(
-                    EncounterErrorCode.ENCOUNTER_LOCKED
-            );
-        }
-
-        List<EncounterOpponent> opponents =
-                opponentRepository
-                        .findAllByEncounterIdOrderByIdAsc(
-                                encounterId
-                        );
+        BattleSetup setup = loadBattleSetup(accountId, encounterId);
 
         List<BattleMonsterDto> monsters =
                 loadBattleMonsters(
@@ -95,8 +74,8 @@ public class BattleOrchestrationService {
 
         SimulatorBattleRequest simulatorRequest =
                 toSimulatorRequest(
-                        encounter,
-                        opponents,
+                        setup.encounter(),
+                        setup.opponents(),
                         monsters
                 );
 
@@ -109,26 +88,75 @@ public class BattleOrchestrationService {
         );
 
         BattleRewards rewards = battleRewardService.grant(
-        accountId,
-        encounter,
-        simulatorResponse.outcome(),
-        request.monsterIds()
-        );
-
-        BattleResultDto result = battleHistoryService.save(
                 accountId,
-                encounter,
-                simulatorResponse,
-                rewards
+                setup.encounter(),
+                simulatorResponse.outcome(),
+                request.monsterIds()
         );
 
-        eventPublisher.publishEvent(new BattleFinishedEvent(
-            accountId,
-            encounterId,
-            result.outcome()
-        ));
+        return Objects.requireNonNull(
+                transactionOperations.execute(txStatus -> {
+                    BattleResultDto result = battleHistoryService.save(
+                            accountId,
+                            setup.encounter(),
+                            simulatorResponse,
+                            rewards
+                    );
 
-        return result;
+                    eventPublisher.publishEvent(new BattleFinishedEvent(
+                            accountId,
+                            encounterId,
+                            result.outcome()
+                    ));
+
+                    return result;
+                })
+        );
+    }
+
+    private BattleSetup loadBattleSetup(UUID accountId, UUID encounterId) {
+        return Objects.requireNonNull(
+                transactionOperations.execute(txStatus -> {
+                    Encounter encounter = encounterRepository
+                            .findById(encounterId)
+                            .orElseThrow(() ->
+                                    new ApiException(
+                                            EncounterErrorCode.ENCOUNTER_NOT_FOUND
+                                    )
+                            );
+
+                    // Initialize lazy @ElementCollection before leaving the transaction
+                    encounter.getRewardClasses().size();
+
+                    EncounterStatus status = resolveStatus(
+                            accountId,
+                            encounter
+                    );
+
+                    if (status == EncounterStatus.locked) {
+                        throw new ApiException(
+                                EncounterErrorCode.ENCOUNTER_LOCKED
+                        );
+                    }
+
+                    List<EncounterOpponent> opponents =
+                            opponentRepository
+                                    .findAllByEncounterIdOrderByIdAsc(
+                                            encounterId
+                                    );
+
+                    if (opponents.isEmpty()) {
+                        throw new IllegalStateException(
+                                "Encounter " + encounterId + " has no configured opponents"
+                        );
+                    }
+
+                    return new BattleSetup(encounter, opponents);
+                })
+        );
+    }
+
+    private record BattleSetup(Encounter encounter, List<EncounterOpponent> opponents) {
     }
 
     private EncounterStatus resolveStatus(
@@ -152,7 +180,7 @@ public class BattleOrchestrationService {
                 });
     }
 
-    private List<BattleMonsterDto> loadBattleMonsters(
+       private List<BattleMonsterDto> loadBattleMonsters(
             UUID accountId,
             List<UUID> monsterIds
     ) {
@@ -162,6 +190,22 @@ public class BattleOrchestrationService {
                     new BattleMonsterRequest(
                             List.copyOf(monsterIds)
                     )
+            );
+        } catch (HttpClientErrorException exception) {
+            if (exception.getStatusCode().value() == HttpStatus.UNPROCESSABLE_CONTENT.value()
+                    || exception.getStatusCode().value() == HttpStatus.BAD_REQUEST.value()) {
+                throw new ApiException(
+                        EncounterErrorCode.BATTLE_TEAM_INVALID
+                );
+            }
+            log.warn(
+                    "Monster Service rejected battle monsters for account {} with status {}",
+                    accountId,
+                    exception.getStatusCode(),
+                    exception
+            );
+            throw new ApiException(
+                    EncounterErrorCode.BATTLE_MONSTERS_UNAVAILABLE
             );
         } catch (RestClientException exception) {
             log.warn(
