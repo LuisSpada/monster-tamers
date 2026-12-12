@@ -1,6 +1,7 @@
 package com.monstertamers.monster.internal.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
@@ -59,5 +60,19 @@ class MonsterProgressionTest {
     void talentScalesXp() {
         assertThat(MonsterProgression.scaleByTalent(50, 120)).isEqualTo(60);
         assertThat(MonsterProgression.scaleByTalent(50, 80)).isEqualTo(40);
+    }
+
+    @Test
+    void spendPointRejectsAccuracyAtMaximumWithoutConsumingPoint() {
+        Monster m = monster(3, 0, 1);
+        m.setAccuracy(MonsterProgression.MAX_ACCURACY);
+
+        assertThat(m.canUpgrade(Stat.ACCURACY)).isFalse();
+        assertThatThrownBy(() -> m.spendPoint(Stat.ACCURACY))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(m.getAccuracy()).isEqualTo(MonsterProgression.MAX_ACCURACY);
+        assertThat(m.getPendingPoints()).isEqualTo(1);
+        assertThat(m.getUpgrades()).isEmpty();
     }
 }

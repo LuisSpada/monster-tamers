@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -35,5 +36,17 @@ public interface MonsterRepository
     Optional<Monster> findWithLockByIdAndAccountId(UUID id, UUID accountId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    List<Monster> findAllWithLockByIdInAndAccountId(Collection<UUID> ids, UUID accountId);
+    @Query("select m from Monster m where m.id in :ids and m.accountId = :accountId order by m.id asc")
+    List<Monster> findAllWithLockByIdInAndAccountId(
+            @Param("ids") Collection<UUID> ids,
+            @Param("accountId") UUID accountId
+    );
+
+    /** Atomically claims starter-collection initialization for an account (1 = claimed, 0 = already initialized). */
+    @Modifying
+    @Query(
+            value = "INSERT INTO account_collection_init (account_id) VALUES (:accountId) ON CONFLICT DO NOTHING",
+            nativeQuery = true
+    )
+    int claimCollectionInit(@Param("accountId") UUID accountId);
 }

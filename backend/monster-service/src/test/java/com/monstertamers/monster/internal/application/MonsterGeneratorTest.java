@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.monstertamers.monster.internal.domain.Monster;
 import com.monstertamers.monster.internal.domain.MonsterClass;
+import com.monstertamers.monster.internal.domain.MonsterProgression;
 import com.monstertamers.monster.internal.domain.MonsterSpecies;
 import java.util.List;
 import java.util.UUID;
@@ -41,6 +42,18 @@ class MonsterGeneratorTest {
     void generateRandomThrowsWhenSpeciesPoolIsEmpty() {
         assertThatThrownBy(() -> generator.generateRandom(List.of()))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void generateClampsAccuracyToMaximum() {
+        MonsterSpecies highAccuracy = foxSpecies();
+        highAccuracy.setBaseAccuracy(95);
+
+        for (int i = 0; i < 100; i++) {
+            Monster generated = generator.generate(highAccuracy);
+            assertThat(generated.getAccuracy())
+                    .isBetween(1, MonsterProgression.MAX_ACCURACY);
+        }
     }
 
     private MonsterSpecies foxSpecies() {

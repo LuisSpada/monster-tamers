@@ -46,7 +46,9 @@ public class TeamService {
             throw new ApiException(MonsterErrorCode.TEAM_MONSTER_NOT_OWNED);
         }
 
-        Team team = teamRepository.findByAccountId(accountId)
+        teamRepository.ensureTeamExists(UUID.randomUUID(), accountId);
+
+        Team team = teamRepository.findWithLockByAccountId(accountId)
                 .orElseGet(() -> newTeam(accountId));
 
         team.getMonsterIds().clear();

@@ -76,7 +76,8 @@ public class MonsterService {
 
     @Transactional
     public void initCollection(UUID accountId) {
-        if (monsterRepository.existsByAccountId(accountId)) {
+        if (monsterRepository.claimCollectionInit(accountId) == 0
+                || monsterRepository.existsByAccountId(accountId)) {
             log.info("Account {} already has monsters, starters skipped", accountId);
             return;
         }
@@ -119,6 +120,10 @@ public class MonsterService {
 
         if (monster.getPendingPoints() <= 0) {
             throw new ApiException(MonsterErrorCode.NO_STAT_POINTS);
+        }
+
+        if (!monster.canUpgrade(stat)) {
+            throw new ApiException(MonsterErrorCode.STAT_AT_MAX);
         }
 
         monster.spendPoint(stat);

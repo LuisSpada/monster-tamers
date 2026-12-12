@@ -3,6 +3,7 @@ package com.monstertamers.monster.internal.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -91,7 +92,7 @@ class TeamServiceTest {
                 FIRST_MONSTER_ID
         );
 
-        when(teamRepository.findByAccountId(ACCOUNT_ID))
+        when(teamRepository.findWithLockByAccountId(ACCOUNT_ID))
                 .thenReturn(Optional.empty());
 
         when(
@@ -106,6 +107,9 @@ class TeamServiceTest {
                 ACCOUNT_ID,
                 new SaveTeamRequest(monsterIds)
         );
+
+        verify(teamRepository)
+                .ensureTeamExists(any(UUID.class), eq(ACCOUNT_ID));
 
         ArgumentCaptor<Team> captor =
                 ArgumentCaptor.forClass(Team.class);
@@ -140,7 +144,7 @@ class TeamServiceTest {
                 FIRST_MONSTER_ID
         );
 
-        when(teamRepository.findByAccountId(ACCOUNT_ID))
+        when(teamRepository.findWithLockByAccountId(ACCOUNT_ID))
                 .thenReturn(Optional.of(existing));
 
         when(
@@ -155,6 +159,9 @@ class TeamServiceTest {
                 ACCOUNT_ID,
                 new SaveTeamRequest(replacement)
         );
+
+        verify(teamRepository)
+                .ensureTeamExists(any(UUID.class), eq(ACCOUNT_ID));
 
         assertThat(existing.getMonsterIds())
                 .containsExactly(
@@ -209,8 +216,8 @@ class TeamServiceTest {
                         }
                 );
 
-        verify(monsterRepository, never())
-                .countByIdInAndAccountId(
+        verify(teamRepository, never())
+                .ensureTeamExists(
                         any(),
                         any()
                 );
