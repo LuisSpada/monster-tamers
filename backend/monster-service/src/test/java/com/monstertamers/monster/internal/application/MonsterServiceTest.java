@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.monstertamers.monster.internal.domain.Monster;
 import com.monstertamers.monster.internal.domain.MonsterClass;
 import com.monstertamers.monster.internal.domain.MonsterSpecies;
+import com.monstertamers.monster.internal.integration.dto.AddMonsterRequest;
 import com.monstertamers.monster.internal.persistence.MonsterRepository;
 import com.monstertamers.monster.internal.persistence.MonsterSpeciesRepository;
 import com.monstertamers.monster.internal.web.dto.response.MonsterDto;
@@ -75,10 +76,10 @@ class MonsterServiceTest {
     @Test
     @DisplayName("initCollection gives an empty collection three account-owned monsters")
     void initCollectionEmptyCollectionSucceeds() {
-        MonsterSpecies fox = species("Fierce Fox");
+        MonsterSpecies fox = species("Fierce Fox", MonsterClass.FIGHTER);
         when(monsterRepository.claimCollectionInit(ACCOUNT_ID)).thenReturn(1);
         when(monsterRepository.existsByAccountId(ACCOUNT_ID)).thenReturn(false);
-        when(monsterSpeciesRepository.findAll()).thenReturn(List.of(fox));
+        when(monsterSpeciesRepository.findAllByBossOnlyFalse()).thenReturn(List.of(fox));
         when(monsterGenerator.generateRandom(List.of(fox)))
                 .thenAnswer(invocation -> new Monster());
 
@@ -89,6 +90,79 @@ class MonsterServiceTest {
         assertThat(savedCaptor.getValue())
                 .hasSize(3)
                 .allSatisfy(monster -> assertThat(monster.getAccountId()).isEqualTo(ACCOUNT_ID));
+    }
+
+    @Test
+    @DisplayName("initCollection grants three distinct classes: Fighter, Guardian, and Shaman or Trickster")
+    void initCollectionGrantsBalancedDistinctClasses() {
+        MonsterSpecies fighter = species("Fierce Fox", MonsterClass.FIGHTER);
+        MonsterSpecies guardian = species("Sturdy Cub", MonsterClass.GUARDIAN);
+        MonsterSpecies shaman = species("Calm Drake", MonsterClass.SHAMAN);
+        MonsterSpecies trickster = species("Sly Raccoon", MonsterClass.TRICKSTER);
+
+        when(monsterRepository.claimCollectionInit(ACCOUNT_ID)).thenReturn(1);
+        when(monsterRepository.existsByAccountId(ACCOUNT_ID)).thenReturn(false);
+        when(monsterSpeciesRepository.findAllByBossOnlyFalse())
+                .thenReturn(List.of(fighter, guardian, shaman, trickster));
+        when(monsterGenerator.generateRandom(any())).thenAnswer(invocation -> {
+            List<MonsterSpecies> pool = invocation.getArgument(0);
+            Monster monster = new Monster();
+            monster.setSpecies(pool.getFirst());
+            return monster;
+        });
+
+        monsterService.initCollection(ACCOUNT_ID);
+
+        verify(monsterRepository).saveAll(savedCaptor.capture());
+        List<MonsterClass> classes = savedCaptor.getValue().stream()
+                .map(m -> m.getSpecies().getMonsterClass())
+                .toList();
+
+        assertThat(classes).hasSize(3).doesNotHaveDuplicates();
+        assertThat(classes).contains(MonsterClass.FIGHTER, MonsterClass.GUARDIAN);
+        assertThat(classes).anyMatch(c -> c == MonsterClass.SHAMAN || c == MonsterClass.TRICKSTER);
+    }
+
+    @Test
+    @DisplayName("addMonster excludes boss-only species for normal class eggs")
+    void addMonsterNormalEggExcludesBossSpecies() {
+        MonsterSpecies cub = species("Sturdy Cub", MonsterClass.GUARDIAN);
+        Monster generated = new Monster();
+        generated.setSpecies(cub);
+        MonsterDto expected = dto(FIRST_MONSTER_ID, "Sturdy Cub");
+
+        when(monsterSpeciesRepository.findAllByMonsterClassAndBossOnlyFalse(MonsterClass.GUARDIAN))
+                .thenReturn(List.of(cub));
+        when(monsterGenerator.generateRandom(List.of(cub))).thenReturn(generated);
+        when(monsterMapper.toDto(generated)).thenReturn(expected);
+
+        MonsterDto actual = monsterService.addMonster(
+                ACCOUNT_ID, new AddMonsterRequest(MonsterClass.GUARDIAN, false));
+
+        assertThat(actual).isSameAs(expected);
+        verify(monsterSpeciesRepository).findAllByMonsterClassAndBossOnlyFalse(MonsterClass.GUARDIAN);
+        verify(monsterSpeciesRepository, never()).findAllByMonsterClassAndBossOnlyTrue(any());
+    }
+
+    @Test
+    @DisplayName("addMonster uses boss-only species pool when bossOnly is true")
+    void addMonsterBossDropUsesBossSpeciesPool() {
+        MonsterSpecies titan = species("Frost Titan", MonsterClass.GUARDIAN);
+        Monster generated = new Monster();
+        generated.setSpecies(titan);
+        MonsterDto expected = dto(FIRST_MONSTER_ID, "Frost Titan");
+
+        when(monsterSpeciesRepository.findAllByMonsterClassAndBossOnlyTrue(MonsterClass.GUARDIAN))
+                .thenReturn(List.of(titan));
+        when(monsterGenerator.generateRandom(List.of(titan))).thenReturn(generated);
+        when(monsterMapper.toDto(generated)).thenReturn(expected);
+
+        MonsterDto actual = monsterService.addMonster(
+                ACCOUNT_ID, new AddMonsterRequest(MonsterClass.GUARDIAN, true));
+
+        assertThat(actual).isSameAs(expected);
+        verify(monsterSpeciesRepository).findAllByMonsterClassAndBossOnlyTrue(MonsterClass.GUARDIAN);
+        verify(monsterSpeciesRepository, never()).findAllByMonsterClassAndBossOnlyFalse(any());
     }
 
     @Test
@@ -164,10 +238,14 @@ class MonsterServiceTest {
     }
 
     private MonsterSpecies species(String name) {
+        return species(name, MonsterClass.FIGHTER);
+    }
+
+    private MonsterSpecies species(String name, MonsterClass monsterClass) {
         MonsterSpecies species = new MonsterSpecies();
         species.setId(UUID.randomUUID());
         species.setName(name);
-        species.setMonsterClass(MonsterClass.FIGHTER);
+        species.setMonsterClass(monsterClass);
         return species;
     }
 

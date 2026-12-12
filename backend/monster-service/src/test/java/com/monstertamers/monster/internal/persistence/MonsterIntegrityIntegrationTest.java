@@ -7,10 +7,15 @@ import com.monstertamers.monster.TestcontainersConfiguration;
 import com.monstertamers.monster.internal.application.MonsterService;
 import com.monstertamers.monster.internal.application.TeamService;
 import com.monstertamers.monster.internal.domain.Monster;
+import com.monstertamers.monster.internal.domain.MonsterClass;
+import com.monstertamers.monster.internal.integration.dto.AddMonsterRequest;
 import com.monstertamers.monster.internal.integration.dto.GrantExperienceRequest;
 import com.monstertamers.monster.internal.web.dto.request.SaveTeamRequest;
+import com.monstertamers.monster.internal.web.dto.response.MonsterDto;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -18,6 +23,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -117,6 +124,47 @@ class MonsterIntegrityIntegrationTest {
         unlevelledXp.setXp(100);
         assertThatThrownBy(() -> monsterRepository.saveAndFlush(unlevelledXp))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+        @Test
+    @DisplayName("Starter collections always contain three distinct non-boss classes and never Frost Titan")
+    void initCollectionGrantsBalancedNonBossStarters() {
+        for (int i = 0; i < 10; i++) {
+            UUID accountId = UUID.randomUUID();
+            monsterService.initCollection(accountId);
+
+            List<MonsterDto> starters = monsterService.findAll(accountId);
+            Set<MonsterClass> classes = starters.stream()
+                    .map(MonsterDto::getMonsterClass)
+                    .collect(Collectors.toSet());
+            Set<String> names = starters.stream()
+                    .map(MonsterDto::getName)
+                    .collect(Collectors.toSet());
+
+            assertThat(starters).hasSize(3);
+            assertThat(names).hasSize(3).doesNotContain("Frost Titan");
+            assertThat(classes).hasSize(3)
+                    .contains(MonsterClass.FIGHTER, MonsterClass.GUARDIAN);
+            assertThat(classes).anyMatch(c -> c == MonsterClass.SHAMAN || c == MonsterClass.TRICKSTER);
+        }
+    }
+
+    @Test
+    @DisplayName("Frost Titan only drops from bossOnly requests and never from regular Guardian eggs")
+    void frostTitanOnlyDropsFromBossOnlyRequests() {
+        UUID accountId = UUID.randomUUID();
+
+        for (int i = 0; i < 25; i++) {
+            MonsterDto normalGuardian = monsterService.addMonster(
+                    accountId, new AddMonsterRequest(MonsterClass.GUARDIAN, false));
+            assertThat(normalGuardian.getName()).isNotEqualTo("Frost Titan");
+        }
+
+        for (int i = 0; i < 5; i++) {
+            MonsterDto bossDrop = monsterService.addMonster(
+                    accountId, new AddMonsterRequest(MonsterClass.GUARDIAN, true));
+            assertThat(bossDrop.getName()).isEqualTo("Frost Titan");
+        }
     }
 
     private Monster saveValidMonster(UUID accountId) {

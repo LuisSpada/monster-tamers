@@ -33,7 +33,7 @@ public class EggRewardService {
 
         String monsterClass = pickMonsterClass(encounter.getRewardClasses());
 
-        AddedMonsterDto monster = addMonster(accountId, monsterClass);
+        AddedMonsterDto monster = addMonster(accountId, monsterClass, encounter.isFinalBoss());
 
         return eggMapper.toEgg(monster);
     }
@@ -65,11 +65,13 @@ public class EggRewardService {
     }
 
     @Nullable
-    private AddedMonsterDto addMonster(UUID accountId, String monsterClass) {
+    private AddedMonsterDto addMonster(UUID accountId, String monsterClass, boolean bossOnly) {
 
         try {
-            AddedMonsterDto monster = monsterClient.addMonster(accountId, new AddMonsterRequest(monsterClass));
-            log.info("Account {} got an egg of class {}, monster {} hatched", accountId, monsterClass, monster.id());
+            AddedMonsterDto monster = monsterClient.addMonster(
+                    accountId, new AddMonsterRequest(monsterClass, bossOnly));
+            log.info("Account {} got an egg of class {} (bossOnly={}), monster {} hatched",
+                    accountId, monsterClass, bossOnly, monster.id());
             return monster;
         } catch (RestClientException exception) {
             log.error("Monster Service call failed, egg of class {} not granted to account {}",

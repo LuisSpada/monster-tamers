@@ -236,7 +236,7 @@ function FinalBossCard({ defeated }: { defeated: boolean }) {
             {defeated ? "Defeated" : "Not yet defeated"}
           </div>
           <p className="mt-1 text-sm leading-snug text-muted">
-            Clear the encounters, grow your team and take on the final boss. It never drops an egg.
+            Clear the encounters, grow your team and take on the final boss for a chance at its exclusive drop.
           </p>
           <Link to="/encounters" className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-accent">
             View encounters <ArrowRight className="h-3.5 w-3.5" />

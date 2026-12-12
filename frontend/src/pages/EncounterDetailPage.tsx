@@ -56,11 +56,12 @@ export function EncounterDetailPage() {
               eyebrow={`Encounter ${encounter.order}`}
               chips={
                 <>
-                  <span className={cn(chip, "bg-bg/70 backdrop-blur-sm")}>
-                    {encounter.opponents.length} {encounter.opponents.length === 1 ? "opponent" : "opponents"}
-                  </span>
-                  <span className={cn(chip, "bg-bg/70 backdrop-blur-sm", !encounter.isFinalBoss && "text-gold")}>
-                    {encounter.isFinalBoss ? "No egg reward" : `Egg chance ${encounter.eggChance}%`}
+                  <span className={cn(chip, "bg-bg/70 backdrop-blur-sm", encounter.eggChance > 0 && "text-gold")}>
+                    {encounter.eggChance <= 0
+                      ? "No egg reward"
+                      : encounter.isFinalBoss
+                        ? `Boss drop ${encounter.eggChance}%`
+                        : `Egg chance ${encounter.eggChance}%`}
                   </span>
                 </>
               }
@@ -92,8 +93,19 @@ export function EncounterDetailPage() {
               </Panel>
 
               <Panel title="Rewards preview">
-                {encounter.isFinalBoss ? (
-                  <p className="text-sm">The final boss never drops an egg. Defeating it completes your journey.</p>
+                {encounter.eggChance <= 0 ? (
+                  <p className="text-sm">This encounter does not drop an egg.</p>
+                ) : encounter.isFinalBoss ? (
+                  <>
+                    <div className="mb-1 flex justify-between text-sm">
+                      <span className="text-muted"><span aria-hidden className="mr-1.5 inline-block animate-wobble">🥚</span>Boss drop chance</span>
+                      <span className="font-pixel font-semibold">{encounter.eggChance}%</span>
+                    </div>
+                    <ProgressBar value={encounter.eggChance} max={100} label={`Boss drop chance ${encounter.eggChance} percent`} barClassName="bg-gold" />
+                    <p className="mt-4 text-sm">
+                      Defeating the final boss completes your journey and gives a {encounter.eggChance}% chance to hatch the exclusive boss monster.
+                    </p>
+                  </>
                 ) : (
                   <>
                     <div className="mb-1 flex justify-between text-sm">
@@ -127,7 +139,12 @@ export function EncounterDetailPage() {
               )}
               {encounter.status === "cleared" && (
                 <p className="mt-2 text-sm text-grass">
-                  Cleared. Replay it to earn experience for your whole team{encounter.isFinalBoss ? "." : " and another chance at an egg."}
+                  Cleared. Replay it to earn experience for your whole team
+                  {encounter.eggChance > 0
+                    ? encounter.isFinalBoss
+                      ? " and another chance at the boss drop."
+                      : " and another chance at an egg."
+                    : "."}
                 </p>
               )}
             </Panel>

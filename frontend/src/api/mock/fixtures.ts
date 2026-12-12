@@ -178,9 +178,9 @@ const encounters: Encounter[] = [
     opponents: [opp("o8", "Fog Wolf", "Fighter", 3, 1), opp("o9", "Forest Scout", "Trickster", 3, 1), opp("o10", "Mist Owl", "Shaman", 4, 1)],
   },
   {
-    id: "e5", order: 5, name: "Frostpeak Summit", status: "locked", isFinalBoss: true, eggChance: 0,
+    id: "e5", order: 5, name: "Frostpeak Summit", status: "locked", isFinalBoss: true, eggChance: 25,
     description: "At the top of the frozen mountain waits the final boss. Defeat it to complete your journey.",
-    rewardClasses: [],
+    rewardClasses: ["Guardian"],
     opponents: [opp("o11", "Frost Titan", "Guardian", 10, 0)],
   },
 ];

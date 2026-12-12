@@ -309,7 +309,7 @@ export function BattleReport({
               ) : (
                 <p className="text-sm text-muted">
                   {result.isFinalBoss
-                    ? "The final boss never drops an egg."
+                    ? "The boss did not drop an egg this time."
                     : "No egg was awarded."}
                 </p>
               )}
