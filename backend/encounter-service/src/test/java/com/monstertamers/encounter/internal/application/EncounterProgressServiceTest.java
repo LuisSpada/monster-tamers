@@ -1,14 +1,11 @@
 package com.monstertamers.encounter.internal.application;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.monstertamers.encounter.internal.domain.AccountEncounterProgress;
 import com.monstertamers.encounter.internal.domain.Encounter;
-import com.monstertamers.encounter.internal.domain.EncounterStatus;
 import com.monstertamers.encounter.internal.persistence.AccountEncounterProgressRepository;
 import com.monstertamers.encounter.internal.persistence.EncounterRepository;
 import java.util.Optional;
@@ -37,59 +34,37 @@ class EncounterProgressServiceTest {
     private int lastOrder = 0;
 
     @Test
-    @DisplayName("First victory in an encounter without progress clears it and unlocks the next one")
+    @DisplayName("First victory in an encounter clears it and unlocks the next one")
     void advance_firstVictory_succeeds() {
 
         // given
         Encounter current = givenCurrentEncounter();
         Encounter next = encounter();
         givenNextEncounter(current, next);
-
-        givenNoProgress(current);
-        givenNoProgress(next);
+        when(progressRepository.markCleared(tamerId, current.getId())).thenReturn(1);
 
         // when
         service.advance(tamerId, current.getId());
 
         // then
-        thenProgressSaved(current, EncounterStatus.cleared);
-        thenProgressSaved(next, EncounterStatus.available);
+        verify(progressRepository).markCleared(tamerId, current.getId());
+        verify(progressRepository).unlockIfLocked(tamerId, next.getId());
     }
 
     @Test
-    @DisplayName("Victory in an unlocked encounter clears it and unlocks the next one")
-    void advance_unlockedEncounter_succeeds() {
-
-        // given
-        Encounter current = givenCurrentEncounter();
-        Encounter next = encounter();
-        givenNextEncounter(current, next);
-
-        givenProgress(current, EncounterStatus.available);
-        givenNoProgress(next);
-
-        // when
-        service.advance(tamerId, current.getId());
-
-        // then
-        thenProgressSaved(current, EncounterStatus.cleared);
-        thenProgressSaved(next, EncounterStatus.available);
-    }
-
-    @Test
-    @DisplayName("Replaying a cleared encounter does not change progress")
+    @DisplayName("Replaying a cleared encounter does not unlock or modify next progress")
     void advance_replay_succeeds() {
 
         // given
         Encounter current = givenCurrentEncounter();
-
-        givenProgress(current, EncounterStatus.cleared);
+        when(progressRepository.markCleared(tamerId, current.getId())).thenReturn(0);
 
         // when
         service.advance(tamerId, current.getId());
 
         // then
-        thenNothingSaved();
+        verify(progressRepository).markCleared(tamerId, current.getId());
+        verify(progressRepository, never()).unlockIfLocked(any(), any());
     }
 
     @Test
@@ -99,14 +74,14 @@ class EncounterProgressServiceTest {
         // given
         Encounter current = givenCurrentEncounter();
         givenNoNextEncounter(current);
-
-        givenProgress(current, EncounterStatus.available);
+        when(progressRepository.markCleared(tamerId, current.getId())).thenReturn(1);
 
         // when
         service.advance(tamerId, current.getId());
 
         // then
-        thenProgressSaved(current, EncounterStatus.cleared);
+        verify(progressRepository).markCleared(tamerId, current.getId());
+        verify(progressRepository, never()).unlockIfLocked(any(), any());
     }
 
     private Encounter givenCurrentEncounter() {
@@ -126,34 +101,6 @@ class EncounterProgressServiceTest {
 
         when(encounterRepository.findFirstByOrderGreaterThanOrderByOrderAsc(current.getOrder()))
                 .thenReturn(Optional.empty());
-    }
-
-    private void givenProgress(Encounter encounter, EncounterStatus status) {
-
-        AccountEncounterProgress progress = new AccountEncounterProgress(tamerId, encounter.getId());
-        progress.setStatus(status);
-        when(progressRepository.findByAccountIdAndEncounterId(tamerId, encounter.getId()))
-                .thenReturn(Optional.of(progress));
-    }
-
-    private void givenNoProgress(Encounter encounter) {
-
-        when(progressRepository.findByAccountIdAndEncounterId(tamerId, encounter.getId()))
-                .thenReturn(Optional.empty());
-    }
-
-    private void thenProgressSaved(Encounter encounter, EncounterStatus status) {
-
-        verify(progressRepository).save(argThat(progress ->
-                progress.getAccountId().equals(tamerId)
-                        && progress.getEncounterId().equals(encounter.getId())
-                        && progress.getStatus() == status
-        ));
-    }
-
-    private void thenNothingSaved() {
-
-        verify(progressRepository, never()).save(any());
     }
 
     private Encounter encounter() {

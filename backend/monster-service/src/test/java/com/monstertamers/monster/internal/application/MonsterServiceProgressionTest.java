@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.monstertamers.monster.internal.domain.Monster;
 import com.monstertamers.monster.internal.domain.MonsterClass;
+import com.monstertamers.monster.internal.domain.MonsterProgression;
 import com.monstertamers.monster.internal.domain.MonsterSpecies;
 import com.monstertamers.monster.internal.domain.Stat;
 import com.monstertamers.monster.internal.integration.dto.ExperienceResultDto;
@@ -80,6 +81,25 @@ class MonsterServiceProgressionTest {
         assertThatThrownBy(() -> monsterService.spendStatPoint(FIRST_ID, ACCOUNT_ID, Stat.AGILITY))
                 .isInstanceOf(ApiException.class)
                 .satisfies(e -> assertThat(((ApiException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void spendStatPointAtMaxAccuracyIsConflict() {
+        Monster monster = monster(FIRST_ID, "Fierce Fox", 3, 0, 100, 1);
+        monster.setAccuracy(MonsterProgression.MAX_ACCURACY);
+        when(monsterRepository.findWithLockByIdAndAccountId(FIRST_ID, ACCOUNT_ID))
+                .thenReturn(Optional.of(monster));
+
+        assertThatThrownBy(() -> monsterService.spendStatPoint(FIRST_ID, ACCOUNT_ID, Stat.ACCURACY))
+                .isInstanceOf(ApiException.class)
+                .satisfies(e -> {
+                    ApiException api = (ApiException) e;
+                    assertThat(api.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(api.getBody().getProperties()).containsEntry("code", "monster.stat_at_max");
+                });
+
+        assertThat(monster.getAccuracy()).isEqualTo(MonsterProgression.MAX_ACCURACY);
+        assertThat(monster.getPendingPoints()).isEqualTo(1);
     }
 
     @Test

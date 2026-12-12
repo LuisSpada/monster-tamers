@@ -4,6 +4,7 @@ package com.monstertamers.monster.internal.domain;
 public final class MonsterProgression {
 
     public static final int MAX_LEVEL = 10;
+    public static final int MAX_ACCURACY = 100;
 
     private MonsterProgression() {
     }
@@ -19,6 +20,17 @@ public final class MonsterProgression {
             case STRENGTH, ACCURACY, AGILITY -> 1;
             case HP -> 5;
         };
+    }
+
+    /** Whether {@code stat} is still below its cap and can accept another stat point. */
+    public static boolean canUpgrade(Stat stat, int currentValue) {
+        return stat != Stat.ACCURACY || currentValue < MAX_ACCURACY;
+    }
+
+    /** Computes the upgraded value for {@code stat}, respecting any stat cap. */
+    public static int nextStatValue(Stat stat, int currentValue) {
+        int next = currentValue + increment(stat);
+        return stat == Stat.ACCURACY ? Math.min(MAX_ACCURACY, next) : next;
     }
 
     /** Talent (80-120) acts as an XP percentage multiplier. */

@@ -64,7 +64,7 @@ class MonsterServiceTest {
     @Test
     @DisplayName("initCollection skips an account that already has monsters")
     void initCollectionExistingMonstersSkipped() {
-        when(monsterRepository.existsByAccountId(ACCOUNT_ID)).thenReturn(true);
+        when(monsterRepository.claimCollectionInit(ACCOUNT_ID)).thenReturn(0);
 
         monsterService.initCollection(ACCOUNT_ID);
 
@@ -76,6 +76,7 @@ class MonsterServiceTest {
     @DisplayName("initCollection gives an empty collection three account-owned monsters")
     void initCollectionEmptyCollectionSucceeds() {
         MonsterSpecies fox = species("Fierce Fox");
+        when(monsterRepository.claimCollectionInit(ACCOUNT_ID)).thenReturn(1);
         when(monsterRepository.existsByAccountId(ACCOUNT_ID)).thenReturn(false);
         when(monsterSpeciesRepository.findAll()).thenReturn(List.of(fox));
         when(monsterGenerator.generateRandom(List.of(fox)))

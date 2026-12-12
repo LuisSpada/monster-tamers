@@ -103,13 +103,20 @@ public class Monster {
         return level - fromLevel;
     }
 
-    /** Spends one pending point on {@code stat}; callers must check {@link #getPendingPoints()} first. */
+    public boolean canUpgrade(Stat stat) {
+        return MonsterProgression.canUpgrade(stat, statValue(stat));
+    }
+
+    /** Spends one pending point on {@code stat}; callers must check pending points and stat caps first. */
     public StatUpgrade spendPoint(Stat stat) {
         if (pendingPoints <= 0) {
             throw new IllegalStateException("No pending stat points");
         }
+        if (!canUpgrade(stat)) {
+            throw new IllegalStateException("Stat is already at its maximum value");
+        }
         pendingPoints--;
-        int newValue = statValue(stat) + MonsterProgression.increment(stat);
+        int newValue = MonsterProgression.nextStatValue(stat, statValue(stat));
         setStatValue(stat, newValue);
 
         StatUpgrade upgrade = new StatUpgrade();

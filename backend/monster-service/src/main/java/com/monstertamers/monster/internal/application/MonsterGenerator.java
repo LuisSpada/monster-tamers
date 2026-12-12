@@ -1,5 +1,6 @@
 package com.monstertamers.monster.internal.application;
 import com.monstertamers.monster.internal.domain.Monster;
+import com.monstertamers.monster.internal.domain.MonsterProgression;
 import com.monstertamers.monster.internal.domain.MonsterSpecies;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -28,7 +29,7 @@ public class MonsterGenerator {
         monster.setPendingPoints(0);
         monster.setStrength(scaleStat(species.getBaseStrength(), talent));
         monster.setHp(scaleStat(species.getBaseHp(), talent));
-        monster.setAccuracy(scaleStat(species.getBaseAccuracy(), talent));
+        monster.setAccuracy(Math.min(MonsterProgression.MAX_ACCURACY, scaleStat(species.getBaseAccuracy(), talent)));
         monster.setAgility(scaleStat(species.getBaseAgility(), talent));
         monster.setAvatarVariant(species.getAvatarVariant());
         return monster;

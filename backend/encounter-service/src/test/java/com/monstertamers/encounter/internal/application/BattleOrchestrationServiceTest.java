@@ -38,9 +38,13 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 @ExtendWith(MockitoExtension.class)
@@ -99,6 +103,9 @@ class BattleOrchestrationServiceTest {
 
     @Mock
     private BattleRewardService battleRewardService;
+
+    @Spy
+    private TransactionOperations transactionOperations = TransactionOperations.withoutTransaction();
 
     @InjectMocks
     private BattleOrchestrationService service;
@@ -563,6 +570,43 @@ class BattleOrchestrationServiceTest {
                                 ((ApiException) exception)
                                         .getStatusCode()
                         ).isEqualTo(HttpStatus.BAD_GATEWAY)
+                );
+
+        verifyNoInteractions(simulatorClient);
+    }
+
+    @Test
+    void mapsMonsterUnprocessableContentToBattleTeamInvalid() {
+        prepareAvailableEncounter();
+
+        when(
+                monsterClient.loadBattleMonsters(
+                        any(),
+                        any()
+                )
+        ).thenThrow(
+                HttpClientErrorException.create(
+                        HttpStatus.UNPROCESSABLE_CONTENT,
+                        "Unprocessable Content",
+                        HttpHeaders.EMPTY,
+                        new byte[0],
+                        null
+                )
+        );
+
+        assertThatThrownBy(() ->
+                service.startBattle(
+                        ACCOUNT_ID,
+                        ENCOUNTER_ID,
+                        request(FIRST_MONSTER_ID)
+                )
+        )
+                .isInstanceOf(ApiException.class)
+                .satisfies(exception ->
+                        assertThat(
+                                ((ApiException) exception)
+                                        .getStatusCode()
+                        ).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
                 );
 
         verifyNoInteractions(simulatorClient);

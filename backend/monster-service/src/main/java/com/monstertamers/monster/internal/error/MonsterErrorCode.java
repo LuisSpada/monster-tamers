@@ -26,6 +26,11 @@ public enum MonsterErrorCode implements ErrorCode {
         HttpStatus.CONFLICT,
         "This monster has no unspent stat points"
     ),
+    STAT_AT_MAX(
+        "monster.stat_at_max",
+        HttpStatus.CONFLICT,
+        "This stat is already at its maximum value"
+    ),
     TEAM_DUPLICATE_MONSTER(
         "team.duplicate_monster",
         HttpStatus.UNPROCESSABLE_CONTENT,

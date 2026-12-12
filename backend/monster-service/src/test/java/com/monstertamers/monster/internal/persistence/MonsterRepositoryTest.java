@@ -89,7 +89,7 @@ class MonsterRepositoryTest {
         assertThat(reloaded.getUpgrades()).singleElement().satisfies(upgrade -> {
             assertThat(upgrade.getStat()).isEqualTo(Stat.HP);
             assertThat(upgrade.getNewValue()).isEqualTo(105);
-            assertThat(upgrade.getLevelAtUpgrade()).isEqualTo(1);
+            assertThat(upgrade.getLevelAtUpgrade()).isEqualTo(2);
         });
     }
 
@@ -97,7 +97,7 @@ class MonsterRepositoryTest {
         Monster monster = new Monster();
         monster.setAccountId(accountId);
         monster.setSpecies(speciesRepository.findAll().getFirst());
-        monster.setLevel(1);
+        monster.setLevel(Math.max(1, pendingPoints + 1));
         monster.setXp(0);
         monster.setTalent(100);
         monster.setPendingPoints(pendingPoints);
