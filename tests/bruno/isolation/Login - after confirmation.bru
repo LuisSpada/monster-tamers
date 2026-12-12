@@ -1,0 +1,28 @@
+meta {
+  name: Login - after confirmation
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{authUrl}}/api/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{pendingEmail}}",
+    "password": "{{password}}"
+  }
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("the account confirmed in this run can log in", function() {
+    expect(res.getBody().accessToken).to.be.a("string");
+  });
+}

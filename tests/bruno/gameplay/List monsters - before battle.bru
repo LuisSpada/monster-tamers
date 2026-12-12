@@ -1,0 +1,29 @@
+meta {
+  name: List monsters - before battle
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  bru.setVar("monstersBefore", JSON.stringify(res.getBody().map(m => ({ id: m.id, level: m.level, xp: m.xp, pendingPoints: m.pendingPoints, stats: m.stats })).sort((a, b) => a.id.localeCompare(b.id))));
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the collection", function() {
+    expect(res.getBody()).to.be.an("array").that.is.not.empty;
+  });
+}

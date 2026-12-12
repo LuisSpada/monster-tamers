@@ -1,0 +1,29 @@
+meta {
+  name: Get progress - other account
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{playerUrl}}/api/players/me/progress
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherAccessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("has its own untouched progress", function() {
+    const progress = res.getBody();
+    expect(progress.wins).to.equal(0);
+    expect(progress.losses).to.equal(0);
+    expect(progress.encountersCleared).to.equal(0);
+    expect(progress.teamSize).to.equal(0);
+  });
+}

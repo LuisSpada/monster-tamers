@@ -1,4 +1,4 @@
-﻿name: Infrastructure CI
+name: Infrastructure CI
 
 on:
   pull_request:
@@ -6,6 +6,7 @@ on:
       - "backend/**"
       - "frontend/**"
       - "infrastructure/**"
+      - "tests/bruno/**"
       - ".github/workflows/infrastructure-ci.yml"
   push:
     branches:
@@ -15,6 +16,7 @@ on:
       - "backend/**"
       - "frontend/**"
       - "infrastructure/**"
+      - "tests/bruno/**"
       - ".github/workflows/infrastructure-ci.yml"
   workflow_dispatch:
 
@@ -29,7 +31,7 @@ jobs:
   verify:
     name: Validate HTTPS Compose stack
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
 
     steps:
       - name: Check out repository
@@ -285,11 +287,16 @@ jobs:
       - name: Start HTTPS stack
         id: compose-up
         continue-on-error: true
+        timeout-minutes: 8
         shell: bash
+        env:
+          # The smoke and Bruno runs exceed the default 120 requests per minute.
+          GATEWAY_RATE_LIMIT_CAPACITY: "2000"
         run: |
           docker compose \
             -f backend/compose.yaml \
-            up -d
+            -f backend/compose.component-tests.yaml \
+            up -d --wait --wait-timeout 300
 
       - name: Show startup state
         if: always()
@@ -371,7 +378,32 @@ jobs:
 
       - name: Verify gameplay through the Gateway
         shell: bash
+        timeout-minutes: 5
         run: ./infrastructure/tests/gameplay-smoke.sh
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Bruno component tests (mTLS)
+        timeout-minutes: 6
+        shell: bash
+        run: bash tests/bruno/run.sh component
+
+      - name: Run Bruno integration tests through the Gateway
+        timeout-minutes: 6
+        shell: bash
+        run: bash tests/bruno/run.sh gateway
+
+      - name: Upload Bruno reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bruno-reports
+          path: tests/bruno/results/*.html
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Verify Frontend HTTPS and security headers
         shell: bash

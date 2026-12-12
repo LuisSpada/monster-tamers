@@ -1,0 +1,25 @@
+meta {
+  name: List battles - tampered token
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{encounterUrl}}/api/encounters/battles
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}tampered
+}
+
+tests {
+  test("responds with 401", function() {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}

@@ -1,0 +1,56 @@
+meta {
+  name: Start battle - rewards
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{encounterUrl}}/api/encounters/{{encounterId}}/battles
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "monsterIds": {{teamMonsterIds}}
+  }
+}
+
+script:post-response {
+  bru.setVar("rewardBattle", JSON.stringify(res.getBody()));
+  bru.setVar("rewardBattleId", res.getBody().id);
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns a finished battle for the team", function() {
+    const battle = res.getBody();
+    expect(battle.encounterId).to.equal(bru.getVar("encounterId"));
+    expect(battle.outcome).to.be.oneOf(["victory", "defeat"]);
+    expect(battle.rounds).to.be.within(1, 10);
+    expect(battle.events).to.not.be.empty;
+    expect(battle.participants.map(p => p.monsterId)).to.deep.equal(JSON.parse(bru.getVar("teamMonsterIds")));
+  });
+
+  test("awards rewards matching the outcome", function() {
+    const battle = res.getBody();
+    const team = JSON.parse(bru.getVar("teamMonsterIds"));
+    expect(battle.rewards.xp.map(x => x.monsterId)).to.have.members(team);
+    battle.rewards.xp.forEach(x => expect(x.xpGained).to.be.at.least(battle.outcome === "victory" ? 1 : 0));
+    battle.rewards.levelUps.forEach(up => {
+      expect(team).to.include(up.monsterId);
+      expect(up.toLevel).to.be.above(up.fromLevel);
+      expect(up.pointsGained).to.equal(up.toLevel - up.fromLevel);
+    });
+    if (battle.outcome === "defeat") {
+      expect(battle.rewards.egg || null).to.equal(null);
+    }
+  });
+}

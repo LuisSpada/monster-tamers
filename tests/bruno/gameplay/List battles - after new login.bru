@@ -1,0 +1,26 @@
+meta {
+  name: List battles - after new login
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{encounterUrl}}/api/encounters/battles
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("keeps the history, newest first", function() {
+    expect(res.getBody()[0].id).to.equal(bru.getVar("rewardBattleId"));
+    expect(res.getBody().map(b => b.id)).to.include(bru.getVar("battleId"));
+  });
+}

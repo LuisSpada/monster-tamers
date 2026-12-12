@@ -1,0 +1,25 @@
+meta {
+  name: List battles - other account
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{encounterUrl}}/api/encounters/battles
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherAccessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("shows no battle of another account", function() {
+    expect(res.getBody()).to.be.an("array").that.is.empty;
+  });
+}

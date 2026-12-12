@@ -1,0 +1,28 @@
+meta {
+  name: Get battle - stored result
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{encounterUrl}}/api/encounters/battles/{{rewardBattleId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the stored outcome and rewards", function() {
+    const battle = JSON.parse(bru.getVar("rewardBattle"));
+    expect(res.getBody().outcome).to.equal(battle.outcome);
+    expect(res.getBody().rewards).to.deep.equal(battle.rewards);
+    expect(res.getBody().events).to.have.lengthOf(battle.events.length);
+  });
+}

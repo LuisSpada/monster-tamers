@@ -1,0 +1,51 @@
+meta {
+  name: List monsters - after battle
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  bru.setVar("monstersAfter", JSON.stringify(res.getBody().map(m => ({ id: m.id, level: m.level, xp: m.xp, pendingPoints: m.pendingPoints, stats: m.stats })).sort((a, b) => a.id.localeCompare(b.id))));
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("persists XP, levels and stat points", function() {
+    const battle = JSON.parse(bru.getVar("rewardBattle"));
+    const before = JSON.parse(bru.getVar("monstersBefore"));
+    battle.rewards.xp.forEach(award => {
+      const old = before.find(m => m.id === award.monsterId);
+      const now = res.getBody().find(m => m.id === award.monsterId);
+      const up = battle.rewards.levelUps.find(l => l.monsterId === award.monsterId);
+      if (up) {
+        expect(now.level).to.equal(up.toLevel);
+        expect(now.pendingPoints).to.equal(old.pendingPoints + up.pointsGained);
+      } else {
+        expect(now.level).to.equal(old.level);
+        expect(now.xp).to.equal(old.xp + award.xpGained);
+      }
+    });
+  });
+
+  test("adds a hatched egg to the collection", function() {
+    const egg = JSON.parse(bru.getVar("rewardBattle")).rewards.egg;
+    const before = JSON.parse(bru.getVar("monstersBefore"));
+    expect(res.getBody()).to.have.lengthOf(before.length + (egg ? 1 : 0));
+    if (egg) {
+      expect(res.getBody().map(m => m.id)).to.include(egg.id);
+    }
+  });
+}

@@ -1,0 +1,36 @@
+meta {
+  name: List encounters - after battle
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{encounterUrl}}/api/encounters
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("unlocks the next encounter after a victory", function() {
+    const byOrder = res.getBody().slice().sort((a, b) => a.order - b.order);
+    if (JSON.parse(bru.getVar("rewardBattle")).outcome === "victory") {
+      expect(byOrder[0].status).to.not.be.oneOf(["available", "locked"]);
+      expect(byOrder[1].status).to.not.equal("locked");
+    }
+  });
+
+  test("agrees with the progress summary", function() {
+    const progress = JSON.parse(bru.getVar("progressAfter"));
+    const cleared = res.getBody().filter(e => !["available", "locked"].includes(e.status));
+    expect(progress.encountersCleared).to.equal(cleared.length);
+    expect(progress.encountersTotal).to.equal(res.getBody().length);
+  });
+}
