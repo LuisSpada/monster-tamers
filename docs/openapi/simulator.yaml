@@ -8,7 +8,11 @@ paths:
   /internal/battles:
     post:
       summary: Simulate a battle
-      description: Internal endpoint called by the Encounter Service.
+      description: >
+        Internal endpoint called by the Encounter Service (requires SCOPE_internal Service JWT).
+        Runs a deterministic battle simulation (seeded SplitMix64 PRNG, max 10 rounds, Agility
+        turn order, Accuracy-vs-Agility hit/dodge/crit, class abilities with anti-stacking guards,
+        and an exact integer HP% Round-10 tiebreaker).
       requestBody:
         required: true
         content:

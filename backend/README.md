@@ -592,6 +592,7 @@ The current local TLS work secures HTTP communication between application servic
 | `simulator-service` | Internal battle simulation engine (no public Gateway route) |
 | `shared-contracts` | Framework-light shared DTOs, contracts, and structured `SecurityAuditLogger` |
 | `shared-web` | Shared Spring MVC, security, and error-handling infrastructure |
+| `shared-outbox` | Shared transactional outbox infrastructure for reliable event publication |
 
 Service modules do not depend on another service's implementation module.
 

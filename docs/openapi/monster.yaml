@@ -67,8 +67,8 @@ paths:
       summary: Spend one pending stat point on a monster
       description: >
         Consumes one pending stat point (earned by levelling up) and increases the chosen stat
-        permanently: +1 strength, accuracy or agility, +5 hp. The upgrade is added to the monster's
-        upgrade history.
+        permanently: +1 strength, accuracy (capped at 100) or agility, +5 hp. The upgrade is added
+        to the monster's upgrade history.
       parameters:
         - name: monsterId
           in: path
@@ -93,7 +93,9 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '409':
-          description: The monster has no pending stat points (code monster.no_stat_points)
+          description: >
+            The monster has no pending stat points (code monster.no_stat_points) or the chosen
+            stat is already at its maximum value (code monster.stat_at_max)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -169,10 +171,10 @@ components:
     Stats:
       type: object
       properties:
-        strength: { type: integer }
-        hp: { type: integer }
-        accuracy: { type: integer }
-        agility: { type: integer }
+        strength: { type: integer, minimum: 1 }
+        hp: { type: integer, minimum: 1 }
+        accuracy: { type: integer, minimum: 1, maximum: 100 }
+        agility: { type: integer, minimum: 1 }
     StatUpgrade:
       type: object
       properties:
