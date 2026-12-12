@@ -79,6 +79,7 @@ function MonsterDetailView({ monsterId }: { monsterId: string }) {
               <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
                 <MonsterAvatar
                   monsterClass={monster.monsterClass}
+                  speciesName={monster.name}
                   variant={monster.avatarVariant}
                   size="lg"
                   label={`${monster.name}, ${monster.monsterClass}`}

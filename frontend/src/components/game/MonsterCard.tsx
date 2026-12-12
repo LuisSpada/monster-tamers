@@ -14,7 +14,7 @@ export function MonsterCard({ monster, teamSlot }: { monster: Monster; teamSlot?
       className={`${listCard} group flex h-full min-h-[250px] flex-col gap-4 p-4 sm:p-5`}
     >
       <div className="flex items-start gap-3">
-        <MonsterAvatar monsterClass={monster.monsterClass} variant={monster.avatarVariant} size="md" label={`${monster.name}, ${monster.monsterClass}`} />
+        <MonsterAvatar monsterClass={monster.monsterClass} speciesName={monster.name} variant={monster.avatarVariant} size="md" label={`${monster.name}, ${monster.monsterClass}`} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-pixel text-lg font-semibold">{monster.name}</span>

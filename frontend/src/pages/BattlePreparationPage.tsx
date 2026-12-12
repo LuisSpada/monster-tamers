@@ -27,7 +27,7 @@ function Arena({ lineup, opponents, fighting }: { lineup: Monster[]; opponents: 
           {lineup.length === 0 && <span className="text-sm text-muted">No team</span>}
           {lineup.map((m, i) => (
             <div key={m.id} className={cn("flex flex-col items-center gap-1", fighting && "animate-clash-left")}>
-              <MonsterAvatar monsterClass={m.monsterClass} variant={m.avatarVariant} size="sm" label={m.name} className={cn("animate-float", FLOAT_STAGGER[i % 3], CLASS_AURA[m.monsterClass])} />
+              <MonsterAvatar monsterClass={m.monsterClass} speciesName={m.name} variant={m.avatarVariant} size="sm" label={m.name} className={cn("animate-float", FLOAT_STAGGER[i % 3], CLASS_AURA[m.monsterClass])} />
               <span className="max-w-20 truncate text-xs text-muted">{m.name}</span>
             </div>
           ))}
@@ -38,7 +38,7 @@ function Arena({ lineup, opponents, fighting }: { lineup: Monster[]; opponents: 
         <div className="flex flex-wrap items-end justify-center gap-4">
           {opponents.map((o, i) => (
             <div key={o.id} className={cn("flex flex-col items-center gap-1", fighting && "animate-clash-right")}>
-              <MonsterAvatar monsterClass={o.monsterClass} variant={o.avatarVariant} size="sm" label={o.name} className={cn("animate-bob", FLOAT_STAGGER[i % 3])} />
+              <MonsterAvatar monsterClass={o.monsterClass} speciesName={o.name} variant={o.avatarVariant} size="sm" label={o.name} className={cn("animate-bob", FLOAT_STAGGER[i % 3])} />
               <span className="max-w-20 truncate text-xs text-muted">{o.name} · Lv. {o.level}</span>
             </div>
           ))}
@@ -136,7 +136,7 @@ export function BattlePreparationPage() {
                       {lineup.map((m, i) => (
                         <li key={m.id} className="flex items-center gap-3 rounded-lg border border-line bg-inset/60 p-3">
                           <span className="w-5 text-center font-pixel text-sm text-muted">#{i + 1}</span>
-                          <MonsterAvatar monsterClass={m.monsterClass} variant={m.avatarVariant} size="sm" label={`${m.name}, ${m.monsterClass}`} />
+                          <MonsterAvatar monsterClass={m.monsterClass} speciesName={m.name} variant={m.avatarVariant} size="sm" label={`${m.name}, ${m.monsterClass}`} />
                           <div className="min-w-0 flex-1">
                             <div className="truncate font-medium">{m.name}</div>
                             <div className="text-xs text-muted">Lv. {m.level} · Talent {m.talent}</div>

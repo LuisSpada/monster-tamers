@@ -17,6 +17,7 @@ export function MonsterSpeciesCard({ species }: { species: MonsterSpecies }) {
       <div className="flex items-start gap-3">
         <MonsterAvatar
           monsterClass={species.monsterClass}
+          speciesName={species.name}
           variant={species.avatarVariant}
           size="md"
           label={`${species.name}, ${species.monsterClass}`}

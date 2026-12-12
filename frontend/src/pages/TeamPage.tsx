@@ -120,7 +120,7 @@ export function TeamPage() {
                       {monster ? (
                         <div key={monster.id} className="flex flex-1 animate-pop flex-col justify-between gap-3">
                           <div className="flex items-center gap-3">
-                            <MonsterAvatar monsterClass={monster.monsterClass} variant={monster.avatarVariant} size="sm" label={`${monster.name}, ${monster.monsterClass}`} className={cn("animate-bob", CLASS_AURA[monster.monsterClass])} />
+                            <MonsterAvatar monsterClass={monster.monsterClass} speciesName={monster.name} variant={monster.avatarVariant} size="sm" label={`${monster.name}, ${monster.monsterClass}`} className={cn("animate-bob", CLASS_AURA[monster.monsterClass])} />
                             <div className="min-w-0">
                               <div className="truncate font-medium">{monster.name}</div>
                               <div className="flex items-center gap-2 text-xs text-muted">Lv. {monster.level} <ClassBadge monsterClass={monster.monsterClass} showLabel /></div>
@@ -227,7 +227,7 @@ export function TeamPage() {
                   const swapping = replaceIndex !== null;
                   return (
                     <li key={m.id} className="flex h-full animate-rise items-center gap-3 rounded-lg border border-line bg-inset/60 p-3 transition-colors hover:border-accent" style={{ animationDelay: `${stagger(i, 40, 400)}ms` }}>
-                      <MonsterAvatar monsterClass={m.monsterClass} variant={m.avatarVariant} size="sm" label={`${m.name}, ${m.monsterClass}`} />
+                      <MonsterAvatar monsterClass={m.monsterClass} speciesName={m.name} variant={m.avatarVariant} size="sm" label={`${m.name}, ${m.monsterClass}`} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium">{m.name}</div>
                         <div className="text-xs text-muted">

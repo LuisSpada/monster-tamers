@@ -149,6 +149,9 @@ export function BattleReport({
                     monsterClass={
                       participant.monsterClass
                     }
+                    speciesName={
+                      participant.name
+                    }
                     size="sm"
                     label={`${participant.name}, ${participant.monsterClass}`}
                   />
@@ -272,6 +275,9 @@ export function BattleReport({
                     monsterClass={
                       rewards.egg
                         .monsterClass
+                    }
+                    speciesName={
+                      rewards.egg.name
                     }
                     variant={
                       rewards.egg
