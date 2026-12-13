@@ -100,7 +100,7 @@ spring:
               '[/**]':
                 allowedOrigins:
                   - ${GATEWAY_CORS_ORIGIN_5173:http://localhost:5173}
-                  - ${GATEWAY_CORS_ORIGIN_3000:http://localhost:3000}
+                  - ${GATEWAY_CORS_ORIGIN_3000:https://localhost:3000}
                 allowedMethods:
                   - GET
                   - POST
