@@ -200,15 +200,32 @@ jobs:
       - name: Validate Docker Compose configuration
         shell: bash
         run: |
+          set -euo pipefail
+
           docker compose \
             -f backend/compose.yaml \
+            config --quiet
+
+          if docker compose -f backend/compose.yaml config --services | grep -qx 'frontend'; then
+            echo "backend/compose.yaml must not define the frontend service."
+            exit 1
+          fi
+
+          docker compose \
+            -f frontend/compose.yaml \
             config --quiet
 
       - name: Build application images
         shell: bash
         run: |
+          set -euo pipefail
+
           docker compose \
             -f backend/compose.yaml \
+            build
+
+          docker compose \
+            -f frontend/compose.yaml \
             build
 
       - name: Set up Trivy
@@ -220,7 +237,10 @@ jobs:
           set -euo pipefail
 
           images="$(
-            docker compose -f backend/compose.yaml config --images | grep '^backend-'
+            {
+              docker compose -f backend/compose.yaml config --images | grep '^backend-'
+              docker compose -f frontend/compose.yaml config --images | grep '^frontend-'
+            }
           )"
 
           test -n "$images"
@@ -266,7 +286,7 @@ jobs:
             '
 
           docker compose \
-            -f backend/compose.yaml \
+            -f frontend/compose.yaml \
             run \
             --rm \
             --no-deps \
@@ -405,7 +425,41 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Verify Frontend HTTPS and security headers
+      - name: Start standalone Frontend container
+        shell: bash
+        run: |
+          docker compose \
+            -f frontend/compose.yaml \
+            up -d --wait --wait-timeout 120
+
+      - name: Verify Frontend network isolation from backend
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          frontend_id="$(docker compose -f frontend/compose.yaml ps -q frontend)"
+          test -n "$frontend_id"
+
+          networks="$(
+            docker inspect "$frontend_id" \
+              --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'
+          )"
+          echo "Frontend networks: $networks"
+
+          if echo "$networks" | grep -q 'backend'; then
+            echo "Frontend container must not be attached to the backend Docker network."
+            exit 1
+          fi
+
+          if docker compose -f frontend/compose.yaml exec -T frontend \
+            wget --spider --timeout=3 --no-check-certificate https://gateway-service:8080/actuator/health \
+            > /dev/null 2>&1
+          then
+            echo "Frontend container unexpectedly reached internal gateway-service."
+            exit 1
+          fi
+
+      - name: Verify Frontend HTTPS, security headers, and Gateway CORS
         shell: bash
         run: |
           set -euo pipefail
@@ -426,8 +480,28 @@ jobs:
 
           echo "$headers"
           echo "$headers" | grep -qi '^content-security-policy:.*script-src'
+          echo "$headers" | grep -qi '^content-security-policy:.*connect-src.*https://localhost:8080'
           echo "$headers" | grep -qi '^x-content-type-options:[[:space:]]*nosniff'
           echo "$headers" | grep -qi '^x-frame-options:[[:space:]]*DENY'
+
+          cors_headers="$(
+            curl \
+              --fail \
+              --show-error \
+              --silent \
+              --cacert infrastructure/runtime/tls/ca.crt \
+              --dump-header - \
+              --output /dev/null \
+              -X OPTIONS \
+              -H 'Origin: https://localhost:3000' \
+              -H 'Access-Control-Request-Method: POST' \
+              -H 'Access-Control-Request-Headers: Authorization, Content-Type' \
+              https://localhost:8080/api/auth/refresh
+          )"
+
+          echo "$cors_headers"
+          echo "$cors_headers" | grep -qi '^access-control-allow-origin:[[:space:]]*https://localhost:3000'
+          echo "$cors_headers" | grep -qi '^access-control-allow-credentials:[[:space:]]*true'
 
       - name: Verify plaintext HTTP is rejected
         shell: bash
@@ -547,8 +621,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          services=(
-            frontend
+          backend_services=(
             gateway-service
             auth-service
             player-service
@@ -561,7 +634,7 @@ jobs:
             encounter-postgres
           )
 
-          for service in "${services[@]}"; do
+          for service in "${backend_services[@]}"; do
             container_id="$(
               docker compose \
                 -f backend/compose.yaml \
@@ -588,6 +661,31 @@ jobs:
             fi
           done
 
+          frontend_id="$(
+            docker compose \
+              -f frontend/compose.yaml \
+              ps -q frontend
+          )"
+
+          if [ -z "$frontend_id" ]; then
+            echo "Missing container for standalone frontend."
+            exit 1
+          fi
+
+          frontend_status="$(
+            docker inspect \
+              --format \
+              '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+              "$frontend_id"
+          )"
+
+          echo "frontend (standalone): $frontend_status"
+
+          if [ "$frontend_status" != "healthy" ]; then
+            echo "frontend is not healthy."
+            exit 1
+          fi
+
       - name: Show service logs after failure
         if: failure()
         shell: bash
@@ -597,7 +695,17 @@ jobs:
             ps -a || true
 
           docker compose \
+            -f frontend/compose.yaml \
+            ps -a || true
+
+          docker compose \
             -f backend/compose.yaml \
+            logs \
+            --no-color \
+            --tail 200 || true
+
+          docker compose \
+            -f frontend/compose.yaml \
             logs \
             --no-color \
             --tail 200 || true
@@ -606,6 +714,11 @@ jobs:
         if: always()
         shell: bash
         run: |
+          docker compose \
+            -f frontend/compose.yaml \
+            down -v \
+            --remove-orphans || true
+
           docker compose \
             -f backend/compose.yaml \
             down -v \
