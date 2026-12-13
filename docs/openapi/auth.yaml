@@ -3,7 +3,7 @@ info:
   title: Monster Tamers Auth Service
   version: 1.0.0
 servers:
-  - url: https://localhost:8080
+- url: https://localhost:8080
 paths:
   /api/auth/login:
     post:
@@ -22,22 +22,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           description: Invalid credentials (code auth.invalid_credentials)
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+              schema:
+                $ref: '#/components/schemas/Problem'
         '429':
           description: Too many failed login attempts (code auth.too_many_login_attempts)
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/auth/refresh:
     post:
       summary: Rotate the HttpOnly refresh cookie and issue a new access token
       security:
-        - refreshCookie: []
+      - refreshCookie: []
       responses:
         '200':
           description: Session refreshed (rotates refresh_token cookie)
@@ -49,14 +52,15 @@ paths:
           description: Missing, expired, unknown, or revoked refresh token (code auth.refresh_token_invalid)
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/auth/logout:
     post:
       summary: Revoke the current refresh session and clear the refresh cookie
-      security:
-        - refreshCookie: []
+      security: []
       responses:
-        '204': { description: Logged out (always idempotent; clears refresh_token cookie) }
+        '204':
+          description: Logged out (always idempotent; clears refresh_token cookie)
   /api/auth/registrations:
     post:
       summary: Start registration, sends a confirmation code to the email
@@ -74,18 +78,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RegistrationResponse'
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '409':
           description: Email is already registered (code auth.email_taken)
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/auth/registrations/{registrationId}/confirmation:
     post:
       summary: Confirm registration with the code, creates the account
       security: []
       parameters:
-        - $ref: '#/components/parameters/RegistrationId'
+      - $ref: '#/components/parameters/RegistrationId'
       requestBody:
         required: true
         content:
@@ -93,24 +99,29 @@ paths:
             schema:
               $ref: '#/components/schemas/ConfirmationRequest'
       responses:
-        '201': { description: Account created }
+        '201':
+          description: Account created
         '400':
-          description: >
-            Invalid request body, or the code is wrong, expired or the registration is unknown
-            (codes auth.confirmation_code_invalid, auth.confirmation_code_expired)
+          description: 'Invalid request body, or the code is wrong, expired or the registration is unknown (codes
+            auth.confirmation_code_invalid, auth.confirmation_code_expired)
+
+            '
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+              schema:
+                $ref: '#/components/schemas/Problem'
         '409':
           description: Email was registered in the meantime (code auth.email_taken)
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+              schema:
+                $ref: '#/components/schemas/Problem'
         '429':
           description: Too many wrong codes for this registration (code auth.confirmation_attempts_exceeded)
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   securitySchemes:
     refreshCookie:
@@ -122,48 +133,85 @@ components:
       name: registrationId
       in: path
       required: true
-      schema: { type: string, format: uuid }
+      schema:
+        type: string
+        format: uuid
   responses:
     BadRequest:
       description: Invalid request body (code common.validation_failed)
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema:
+            $ref: '#/components/schemas/Problem'
   schemas:
     Problem:
       type: object
       description: RFC 9457 Problem Details with a stable machine-readable code
       properties:
-        type: { type: string }
-        title: { type: string }
-        status: { type: integer }
-        detail: { type: string }
-        code: { type: string, example: auth.email_taken }
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          example: auth.email_taken
     LoginRequest:
       type: object
-      required: [email, password]
+      required:
+      - email
+      - password
       properties:
-        email: { type: string, format: email, maxLength: 254 }
-        password: { type: string, maxLength: 72 }
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          maxLength: 72
     LoginResponse:
       type: object
-      required: [accessToken]
+      required:
+      - accessToken
       properties:
-        accessToken: { type: string }
+        accessToken:
+          type: string
     RegistrationRequest:
       type: object
-      required: [email, password, confirmPassword]
+      required:
+      - email
+      - password
+      - confirmPassword
       properties:
-        email: { type: string, format: email, maxLength: 254 }
-        password: { type: string, minLength: 8, maxLength: 72 }
-        confirmPassword: { type: string, maxLength: 72, description: Must equal password }
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+        confirmPassword:
+          type: string
+          maxLength: 72
+          description: Must equal password
     RegistrationResponse:
       type: object
-      required: [registrationId]
+      required:
+      - registrationId
       properties:
-        registrationId: { type: string, format: uuid }
+        registrationId:
+          type: string
+          format: uuid
     ConfirmationRequest:
       type: object
-      required: [code]
+      required:
+      - code
       properties:
-        code: { type: string, pattern: '^\d{6}$', example: '123456' }
+        code:
+          type: string
+          pattern: ^\d{6}$
+          example: '123456'

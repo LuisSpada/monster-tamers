@@ -3,69 +3,192 @@ info:
   title: Monster Tamers Encounter Service
   version: 1.0.0
 servers:
-  - url: https://localhost:8080
+- url: https://localhost:8080
 security:
-  - bearerAuth: []
+- bearerAuth: []
 paths:
   /api/encounters:
     get:
       summary: List encounters
       responses:
-        '200': { description: Available encounters }
+        '200':
+          description: Available encounters
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EncounterDto'
+        '401':
+          description: Authentication is required
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EncounterDto'
   /api/encounters/{encounterId}:
     get:
       summary: Get an encounter
       parameters:
-        - name: encounterId
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
+      - name: encounterId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
-        '200': { description: Encounter details }
+        '200':
+          description: Encounter details
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/EncounterDto'
+        '401':
+          description: Authentication is required
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/EncounterDto'
+        '404':
+          description: Encounter not found
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/EncounterDto'
   /api/encounters/{encounterId}/battles:
     post:
       summary: Start a battle
-      description: >
-        Runs the battle with the given ordered team. Every team monster earns experience
-        (reduced after a defeat) and may level up; a victory can also grant an egg (regular
-        encounters hatch non-boss class-matched eggs; Frostpeak Summit has a 25% chance to drop
-        the exclusive boss-only Frost Titan).
+      description: 'Runs the battle with the given ordered team. Every team monster earns experience (reduced after
+        a defeat) and may level up; a victory can also grant an egg (regular encounters hatch non-boss class-matched
+        eggs; Frostpeak Summit has a 25% chance to drop the exclusive boss-only Frost Titan).
+
+        '
       parameters:
-        - name: encounterId
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      requestBody:
+      - name: encounterId
+        in: path
         required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema:
+              $ref: '#/components/schemas/StartBattleRequest'
+        required: true
       responses:
         '200':
           description: Battle result, including rewards (egg, xp, levelUps)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BattleResult' }
+              schema:
+                $ref: '#/components/schemas/BattleResult'
+        '401':
+          description: Authentication is required
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BattleResultDto'
+        '404':
+          description: Encounter not found
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BattleResultDto'
+        '409':
+          description: Encounter is locked
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BattleResultDto'
+        '422':
+          description: The selected team is invalid
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BattleResultDto'
+        '502':
+          description: An internal service returned an invalid response
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BattleResultDto'
+        '503':
+          description: Simulator Service is unavailable
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BattleResultDto'
   /api/encounters/battles:
     get:
       summary: List the authenticated account's battles newest first
       responses:
-        '200': { description: Battle summaries }
+        '200':
+          description: Battle summaries
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BattleSummaryDto'
+        '401':
+          description: Authentication is required
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BattleSummaryDto'
   /api/encounters/battles/{battleId}:
     get:
       summary: Get a battle result with its event log
       parameters:
-        - name: battleId
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
+      - name: battleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
           description: Battle result, including rewards (egg, xp, levelUps)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BattleResult' }
-        '404': { description: Battle not found }
+              schema:
+                $ref: '#/components/schemas/BattleResult'
+        '404':
+          description: Battle not found
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BattleResultDto'
+        '401':
+          description: Authentication is required
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BattleResultDto'
+  /internal/accounts/{accountId}/progress-summary:
+    get:
+      tags:
+      - internal-progress-controller
+      summary: Summarize an account's encounter progress and battle record
+      operationId: summary
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ProgressSummaryDto'
 components:
   securitySchemes:
     bearerAuth:
@@ -76,16 +199,40 @@ components:
     BattleResult:
       type: object
       properties:
-        id: { type: string, format: uuid }
-        encounterId: { type: string, format: uuid }
-        encounterName: { type: string }
-        finalBoss: { type: boolean }
-        playedAt: { type: string, format: date-time }
-        outcome: { type: string, enum: [victory, defeat] }
-        rounds: { type: integer, minimum: 1, maximum: 10 }
-        participants: { type: array, items: { type: object, additionalProperties: true } }
-        rewards: { $ref: '#/components/schemas/BattleRewards' }
-        events: { type: array, items: { type: object, additionalProperties: true } }
+        id:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+        encounterName:
+          type: string
+        finalBoss:
+          type: boolean
+        playedAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum:
+          - victory
+          - defeat
+        rounds:
+          type: integer
+          minimum: 1
+          maximum: 10
+        participants:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        rewards:
+          $ref: '#/components/schemas/BattleRewards'
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
     BattleRewards:
       type: object
       properties:
@@ -97,22 +244,260 @@ components:
         xp:
           type: array
           description: Experience earned by each team monster (Talent already applied)
-          items: { $ref: '#/components/schemas/XpAward' }
+          items:
+            $ref: '#/components/schemas/XpAward'
         levelUps:
           type: array
           description: Monsters that gained at least one level; each level grants one stat point
-          items: { $ref: '#/components/schemas/LevelUp' }
+          items:
+            $ref: '#/components/schemas/LevelUp'
     XpAward:
       type: object
       properties:
-        monsterId: { type: string, format: uuid }
-        name: { type: string }
-        xpGained: { type: integer, minimum: 0 }
+        monsterId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        xpGained:
+          type: integer
+          minimum: 0
     LevelUp:
       type: object
       properties:
-        monsterId: { type: string, format: uuid }
-        name: { type: string }
-        fromLevel: { type: integer }
-        toLevel: { type: integer }
-        pointsGained: { type: integer }
+        monsterId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        fromLevel:
+          type: integer
+        toLevel:
+          type: integer
+        pointsGained:
+          type: integer
+    StartBattleRequest:
+      type: object
+      properties:
+        monsterIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 3
+          minItems: 1
+      required:
+      - monsterIds
+    BattleResultDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+        encounterName:
+          type: string
+        finalBoss:
+          type: boolean
+        playedAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum:
+          - victory
+          - defeat
+        rounds:
+          type: integer
+          format: int32
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParticipantDto'
+        rewards:
+          $ref: '#/components/schemas/BattleRewardsDto'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventDto'
+    BattleRewardsDto:
+      type: object
+      properties:
+        egg:
+          $ref: '#/components/schemas/EggDto'
+        xp:
+          type: array
+          items:
+            $ref: '#/components/schemas/XpAwardDto'
+        levelUps:
+          type: array
+          items:
+            $ref: '#/components/schemas/LevelUpDto'
+    EggDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        monsterClass:
+          type: string
+        talent:
+          type: integer
+          format: int32
+        avatarVariant:
+          type: integer
+          format: int32
+    EventDto:
+      type: object
+      properties:
+        id:
+          type: string
+        round:
+          type: integer
+          format: int32
+        side:
+          type: string
+        kind:
+          type: string
+        message:
+          type: string
+    LevelUpDto:
+      type: object
+      properties:
+        monsterId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        fromLevel:
+          type: integer
+          format: int32
+        toLevel:
+          type: integer
+          format: int32
+        pointsGained:
+          type: integer
+          format: int32
+    ParticipantDto:
+      type: object
+      properties:
+        monsterId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        monsterClass:
+          type: string
+        level:
+          type: integer
+          format: int32
+    XpAwardDto:
+      type: object
+      properties:
+        monsterId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        xpGained:
+          type: integer
+          format: int32
+    ProgressSummaryDto:
+      type: object
+      properties:
+        encountersCleared:
+          type: integer
+          format: int32
+        encountersTotal:
+          type: integer
+          format: int32
+        wins:
+          type: integer
+          format: int32
+        losses:
+          type: integer
+          format: int32
+        finalBossDefeated:
+          type: boolean
+    EncounterDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        order:
+          type: integer
+          format: int32
+        name:
+          type: string
+        description:
+          type: string
+        eggChance:
+          type: integer
+          format: int32
+        rewardClasses:
+          type: array
+          items:
+            type: string
+        isFinalBoss:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - locked
+          - available
+          - cleared
+        opponents:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpponentDto'
+    OpponentDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        monsterClass:
+          type: string
+        level:
+          type: integer
+          format: int32
+        avatarVariant:
+          type: integer
+          format: int32
+    BattleSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+        encounterName:
+          type: string
+        finalBoss:
+          type: boolean
+        playedAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum:
+          - victory
+          - defeat
+        rounds:
+          type: integer
+          format: int32
+        participantNames:
+          type: array
+          items:
+            type: string
+        eggHatched:
+          type: boolean

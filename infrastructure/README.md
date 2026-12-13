@@ -1,4 +1,4 @@
-﻿# Infrastructure, Verification & CI
+# Infrastructure, Verification & CI
 
 This guide covers the Docker Compose topology, runtime security verification
 (HTTPS, mTLS, PostgreSQL TLS, non-root containers, end-to-end smoke test), local
@@ -234,7 +234,7 @@ manually via `workflow_dispatch`:
 |---|---|---|---|
 | [backend-ci.yml](../.github/workflows/backend-ci.yml) | PR & push (`main`, `release/v1`) touching `backend/**` | `verify` (`./mvnw clean verify`), `service-verify` (per-service matrix across all 6 services), `security-scan` (SpotBugs + FindSecBugs `spotbugs:check` + Trivy `fs` `vuln,secret` `CRITICAL,HIGH`) | All Maven/Testcontainers suites pass; 0 SpotBugs/FindSecBugs errors; 0 fixable CRITICAL/HIGH vulns or secrets |
 | [frontend-ci.yml](../.github/workflows/frontend-ci.yml) | PR & push (`main`, `release/v1`) touching `frontend/**` | `verify` (`npm ci`, `npm run lint`, `npm test`, `npm run build`), `security-scan` (`npm audit --audit-level=high` + Trivy `fs` `vuln,secret` `CRITICAL,HIGH`) | Lint, Vitest, and production build pass; 0 high/critical npm or Trivy findings |
-| [infrastructure-ci.yml](../.github/workflows/infrastructure-ci.yml) | PR & push (`main`, `release/v1`) touching `compose.yaml`, `backend/**`, `frontend/**`, `infrastructure/**` | Validates clean-clone Compose configs & frontend decoupling, builds all 9 images, bootstraps runtime TLS/secrets via `tls-init`, validates PKCS12 stores & git-ignore rules, Trivy-scans all 9 unique images (`CRITICAL,HIGH --ignore-unfixed`), checks non-root users across all 11 containers (6 backend + 4 Postgres PID 1 + frontend) and least-privilege secret isolation, boots backend via root `compose.yaml`, runs `gameplay-smoke.sh` and Bruno suites, starts standalone `frontend/compose.yaml`, verifies network isolation, HTTPS/CSP/CORS headers, plaintext/untrusted rejection, internal mTLS, PostgreSQL TLS, container health, and tears down both stacks | All security, decoupling, clean-clone bootstrap, TLS/mTLS/DB-TLS, smoke, Bruno, and health checks pass cleanly |
+| [infrastructure-ci.yml](../.github/workflows/infrastructure-ci.yml) | PR & push (`main`, `release/v1`) touching `compose.yaml`, `backend/**`, `frontend/**`, `infrastructure/**`, `tests/bruno/**` | Validates clean-clone Compose configs & frontend decoupling, builds all 9 images, bootstraps runtime TLS/secrets via `tls-init`, validates PKCS12 stores & git-ignore rules, Trivy-scans all 9 unique images (`CRITICAL,HIGH --ignore-unfixed`), checks non-root users across all 11 containers (6 backend + 4 Postgres PID 1 + frontend) and least-privilege secret isolation, boots backend via root `compose.yaml`, runs `gameplay-smoke.sh` and Bruno suites, starts standalone `frontend/compose.yaml`, verifies network isolation, HTTPS/CSP/CORS headers, plaintext/untrusted rejection, internal mTLS, PostgreSQL TLS, container health, and tears down both stacks | All security, decoupling, clean-clone bootstrap, TLS/mTLS/DB-TLS, smoke, Bruno, and health checks pass cleanly |
 
 ---
 
@@ -270,3 +270,11 @@ Before deploying outside a local machine:
   cert-manager, HashiCorp Vault, AWS Secrets Manager/ACM, or Azure Key Vault).
 - Set `MAIL_MODE=smtp` with a real SMTP provider instead of `logging`.
 - Keep TLS certificate-chain and hostname verification enabled everywhere.
+
+### Bruno verification in Infrastructure CI
+
+The infrastructure workflow runs `bash tests/bruno/run.sh component` with mTLS client certificates,
+then `bash tests/bruno/run.sh gateway` against the complete HTTPS stack. Both runs use real
+registration and JWTs, and check gameplay, ownership and persistence. The workflow uploads
+`tests/bruno/results/*.html` using `actions/upload-artifact` with `if: always()` for diagnostics.
+The `tests/bruno/**` path also triggers this workflow.

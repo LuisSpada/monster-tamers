@@ -3,20 +3,194 @@ info:
   title: Monster Tamers Simulator Service
   version: 1.0.0
 servers:
-  - url: https://simulator-service:8085
+- url: https://simulator-service:8085
 paths:
   /internal/battles:
     post:
       summary: Simulate a battle
-      description: >
-        Internal endpoint called by the Encounter Service (requires SCOPE_internal Service JWT).
-        Runs a deterministic battle simulation (seeded SplitMix64 PRNG, max 10 rounds, Agility
-        turn order, Accuracy-vs-Agility hit/dodge/crit, class abilities with anti-stacking guards,
-        and an exact integer HP% Round-10 tiebreaker).
+      description: 'Internal endpoint called by the Encounter Service (requires SCOPE_internal Service JWT). Runs
+        a deterministic battle simulation (seeded SplitMix64 PRNG, max 10 rounds, Agility turn order, Accuracy-vs-Agility
+        hit/dodge/crit, class abilities with anti-stacking guards, and an exact integer HP% Round-10 tiebreaker).
+
+        '
       requestBody:
-        required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema:
+              $ref: '#/components/schemas/BattleRequest'
+        required: true
       responses:
-        '200': { description: Battle simulation result }
+        '200':
+          description: Battle simulation result
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BattleResponse'
+      security:
+      - bearerAuth: []
+components:
+  schemas:
+    BattleRequest:
+      type: object
+      properties:
+        encounter:
+          $ref: '#/components/schemas/EncounterInput'
+        team:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonsterInput'
+          maxItems: 3
+          minItems: 1
+      required:
+      - encounter
+      - team
+    EncounterInput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        finalBoss:
+          type: boolean
+        opponents:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpponentInput'
+          maxItems: 10
+          minItems: 1
+      required:
+      - id
+      - name
+      - opponents
+    MonsterInput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        monsterClass:
+          type: string
+          minLength: 1
+          pattern: ^(Fighter|Guardian|Shaman|Trickster)$
+        level:
+          type: integer
+          format: int32
+          minimum: 1
+        stats:
+          $ref: '#/components/schemas/StatsInput'
+      required:
+      - id
+      - monsterClass
+      - name
+      - stats
+    OpponentInput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        monsterClass:
+          type: string
+          minLength: 1
+          pattern: ^(Fighter|Guardian|Shaman|Trickster)$
+        level:
+          type: integer
+          format: int32
+          minimum: 1
+      required:
+      - id
+      - monsterClass
+      - name
+    StatsInput:
+      type: object
+      properties:
+        strength:
+          type: integer
+          format: int32
+          minimum: 1
+        hp:
+          type: integer
+          format: int32
+          minimum: 1
+        accuracy:
+          type: integer
+          format: int32
+          maximum: 100
+          minimum: 1
+        agility:
+          type: integer
+          format: int32
+          minimum: 1
+    BattleEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        round:
+          type: integer
+          format: int32
+        side:
+          type: string
+        kind:
+          type: string
+        message:
+          type: string
+    BattleParticipant:
+      type: object
+      properties:
+        monsterId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        monsterClass:
+          type: string
+        level:
+          type: integer
+          format: int32
+    BattleResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+        encounterName:
+          type: string
+        finalBoss:
+          type: boolean
+        playedAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+        rounds:
+          type: integer
+          format: int32
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/BattleParticipant'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/BattleEvent'
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
