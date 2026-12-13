@@ -160,13 +160,15 @@ return `{"status":"UP"}`.
 | Gateway health | `https://localhost:8080/actuator/health` |
 | Aggregated Swagger UI | `https://localhost:8080/swagger-ui.html` |
 | Frontend (standalone Vite dev server) | `http://localhost:5173` |
-| Frontend (Docker HTTPS, currently included in Compose) | `https://localhost:3000` |
+| Frontend (standalone Docker HTTPS) | `https://localhost:3000` |
 
 ### 3. Launch the Frontend Separately (Connected to Localhost Gateway)
 
-The backend runs independently without requiring the frontend. To launch the
-frontend separately outside Docker Compose and connect it exclusively to the
-`https://localhost:8080` API Gateway:
+The backend runs independently without requiring the frontend. The frontend is
+**not** part of `backend/compose.yaml` and never connects to the `backend`
+Docker network. Launch it separately using either option below:
+
+#### Option A — Standalone Vite Dev Server (`http://localhost:5173`)
 
 1. Create `frontend/.env.local` (git-ignored):
 
@@ -199,9 +201,23 @@ frontend separately outside Docker Compose and connect it exclusively to the
    ```
 
 3. Open `http://localhost:5173`. `frontend/vite.config.ts` proxies `/api`
-   requests to `https://localhost:8080`, keeping cookies same-origin while
-   communicating exclusively with the localhost HTTPS API Gateway. See
-   [frontend/README.md](frontend/README.md) for `mock` mode and Docker details.
+   requests to `https://localhost:8080`, keeping cookies same-origin in local
+   HTTP dev mode while communicating exclusively with the localhost HTTPS API
+   Gateway.
+
+#### Option B — Standalone Docker HTTPS Container (`https://localhost:3000`)
+
+From the repository root (after `tls-init` has generated `infrastructure/runtime/tls/frontend/`):
+
+```bash
+docker compose -f frontend/compose.yaml up --build -d --wait
+```
+
+Open `https://localhost:3000`. The standalone Nginx container serves static SPA
+assets only (outside the `backend` Docker network), and the browser calls
+`https://localhost:8080/api` directly over HTTPS with Gateway CORS
+(`allowCredentials: true`) and `SameSite=Strict` refresh cookies. See
+[frontend/README.md](frontend/README.md) for `mock` mode and Docker details.
 
 ### 4. Register Your First Account
 
@@ -236,11 +252,14 @@ live in each linked guide.
 ### Stop the System
 
 ```bash
-# Stop containers and preserve database volumes
+# Stop backend containers and preserve database volumes
 docker compose -f backend/compose.yaml down
 
-# Stop containers and delete all database volumes (clean slate)
+# Stop backend containers and delete all database volumes (clean slate)
 docker compose -f backend/compose.yaml down -v
+
+# Stop standalone Docker frontend (if running)
+docker compose -f frontend/compose.yaml down
 ```
 
 ---

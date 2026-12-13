@@ -14,14 +14,12 @@ security scans, and GitHub Actions CI workflows.
 
 ## Docker Compose Topology
 
-`backend/compose.yaml` defines the complete local stack on one private bridge
-network (`backend`):
+`backend/compose.yaml` defines the complete backend stack on one private bridge
+network (`backend`) — completely independent of the frontend:
 
-- **Publicly exposed containers (2):**
-  - `frontend` (`3000:8080`) — unprivileged Nginx (`USER 101`) serving HTTPS/TLS
-    and reverse-proxying `/api/` to `https://gateway-service:8080`
+- **Publicly exposed container (1):**
   - `gateway-service` (`8080:8080`) — Spring Cloud Gateway (one-way HTTPS at the
-    edge, mTLS client downstream)
+    edge, mTLS client downstream, CORS for standalone frontends)
 - **Private internal microservices (5):** `auth-service`, `player-service`,
   `monster-service`, `encounter-service`, `simulator-service` (all enforcing
   `SERVER_SSL_CLIENT_AUTH=need` and `SCOPE_internal` JWTs on `/internal/**`)
@@ -29,6 +27,10 @@ network (`backend`):
   `player-postgres` (`player-postgres-data`), `monster-postgres`
   (`monster-postgres-data`), `encounter-postgres` (`encounter-postgres-data`),
   all started with `ssl=on`
+- **Standalone frontend (outside `backend/compose.yaml`):**
+  - `frontend/compose.yaml` (`3000:8080`) — unprivileged Nginx (`USER 101`)
+    serving static SPA assets over HTTPS/TLS on its own isolated network;
+    the browser calls `https://localhost:8080/api` directly over HTTPS
 - **Optional profiles:**
   - `setup` (`tls-init`) — generates local TLS material and runtime secrets
   - `performance` (`locust`) — runs Locust load tests inside the `backend`
@@ -144,13 +146,17 @@ Expected: `ssl=on` and `active_ssl_connections >= 1` for every database.
 ### 5. Verify Non-Root Container Users
 
 ```bash
-for svc in frontend gateway-service auth-service player-service monster-service encounter-service simulator-service; do
+for svc in gateway-service auth-service player-service monster-service encounter-service simulator-service; do
   echo -n "$svc -> "
   docker compose -f backend/compose.yaml exec -T "$svc" id
 done
+
+# If standalone Docker frontend is running:
+echo -n "frontend -> "
+docker compose -f frontend/compose.yaml exec -T frontend id
 ```
 
-Expected: `uid` is non-zero (`app` on backend services, `101` on `frontend`).
+Expected: `uid` is non-zero (`app` on backend services, `101` on standalone `frontend`).
 
 ### 6. End-to-End Gameplay Smoke Test
 
@@ -178,8 +184,10 @@ used in CI locally (requires [Trivy](https://trivy.dev/) installed):
 trivy fs --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 backend
 trivy fs --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 frontend
 
-# Container image scans across all 7 built application images
-for image in $(docker compose -f backend/compose.yaml config --images | grep '^backend-'); do
+# Container image scans across all 7 built application images (6 backend + standalone frontend)
+for image in \
+  $(docker compose -f backend/compose.yaml config --images | grep '^backend-') \
+  $(docker compose -f frontend/compose.yaml config --images | grep '^frontend-'); do
   echo "=== Scanning $image ==="
   trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$image"
 done
@@ -200,7 +208,7 @@ manually via `workflow_dispatch`:
 |---|---|---|---|
 | [backend-ci.yml](../.github/workflows/backend-ci.yml) | PR & push (`main`, `release/v1`) touching `backend/**` | `verify` (`./mvnw clean verify`), `service-verify` (per-service matrix across all 6 services), `security-scan` (SpotBugs + FindSecBugs `spotbugs:check` + Trivy `fs` `vuln,secret` `CRITICAL,HIGH`) | All Maven/Testcontainers suites pass; 0 SpotBugs/FindSecBugs errors; 0 fixable CRITICAL/HIGH vulns or secrets |
 | [frontend-ci.yml](../.github/workflows/frontend-ci.yml) | PR & push (`main`, `release/v1`) touching `frontend/**` | `verify` (`npm ci`, `npm run lint`, `npm test`, `npm run build`), `security-scan` (`npm audit --audit-level=high` + Trivy `fs` `vuln,secret` `CRITICAL,HIGH`) | Lint, Vitest, and production build pass; 0 high/critical npm or Trivy findings |
-| [infrastructure-ci.yml](../.github/workflows/infrastructure-ci.yml) | PR & push (`main`, `release/v1`) touching `backend/**`, `frontend/**`, `infrastructure/**` | Generates ephemeral TLS/secrets, verifies git-ignore rules, builds all images, runs Trivy `image` scan (`CRITICAL,HIGH --ignore-unfixed`), checks non-root users, boots full stack, runs `gameplay-smoke.sh`, verifies HTTPS/headers, plaintext/untrusted rejection, internal mTLS, PostgreSQL TLS, container health, and tears down volumes | All security, TLS/mTLS/DB-TLS, smoke, and health checks pass cleanly |
+| [infrastructure-ci.yml](../.github/workflows/infrastructure-ci.yml) | PR & push (`main`, `release/v1`) touching `backend/**`, `frontend/**`, `infrastructure/**` | Generates ephemeral TLS/secrets, verifies git-ignore rules and Compose decoupling, builds & Trivy-scans all 7 images (`CRITICAL,HIGH --ignore-unfixed`), checks non-root users, boots backend independently, runs `gameplay-smoke.sh` and Bruno suites, starts standalone `frontend/compose.yaml`, verifies network isolation, HTTPS/CSP/CORS headers, plaintext/untrusted rejection, internal mTLS, PostgreSQL TLS, container health, and tears down both stacks | All security, decoupling, TLS/mTLS/DB-TLS, smoke, Bruno, and health checks pass cleanly |
 
 ---
 
