@@ -1,7 +1,7 @@
 # Performance report
 
 Load test of the core gameplay through the Gateway with the Locust scenario in
-[performance/](../performance/README.md).
+[tests/performance/](../tests/performance/README.md).
 
 ## Setup
 

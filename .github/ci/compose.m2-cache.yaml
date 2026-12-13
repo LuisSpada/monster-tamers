@@ -1,0 +1,5 @@
+services:
+  gateway-service:
+    build:
+      additional_contexts:
+        m2seed: ${M2_REPO_CACHE}

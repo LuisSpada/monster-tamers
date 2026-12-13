@@ -26,7 +26,7 @@ the Auth Service log, so accounts are created before the run.
 ## Run
 
 From the repository root, with the application started as described in the
-root [README.md](../README.md#get-started):
+root [README.md](../../README.md#get-started):
 
 > **Note (Gateway rate limiting):** `gateway-service` enforces a per-IP rate
 > limit (`120 req/min` by default). Because `create-accounts.sh` and Locust send
@@ -42,7 +42,7 @@ root [README.md](../README.md#get-started):
 1. Create the test accounts (bash, curl and jq; on Windows use Git Bash or WSL):
 
 ```bash
-./performance/create-accounts.sh 50
+./tests/performance/create-accounts.sh 50
 ```
 
 2. Run Locust (50 users, 5 new users per second, 3 minutes):
@@ -58,11 +58,11 @@ The load can be changed with `LOCUST_USERS`, `LOCUST_SPAWN_RATE` and
 LOCUST_USERS=100 LOCUST_RUN_TIME=5m docker compose -f backend/compose.yaml --profile performance run --rm locust
 ```
 
-Results are written to `performance/results/`: `report.html` and CSV files with
+Results are written to `tests/performance/results/`: `report.html` and CSV files with
 statistics per endpoint. Both `accounts.csv` and `results/` are ignored by Git.
 
 ## Expected Outcome
 
 Under the default 50-user / 3-minute workload, all requests should complete with
 `0%` failures (see the recorded baseline in
-[docs/performance-report.md](../docs/performance-report.md)).
+[docs/performance-report.md](../../docs/performance-report.md)).

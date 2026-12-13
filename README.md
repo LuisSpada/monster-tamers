@@ -26,11 +26,12 @@ dedicated guides below:
 | **Infrastructure & CI** | [infrastructure/README.md](infrastructure/README.md) | Compose topology, HTTPS/mTLS/PostgreSQL-TLS/non-root checks, `gameplay-smoke.sh`, local Trivy scans, GitHub Actions CI workflows |
 | **Local TLS & CA Trust** | [infrastructure/tls/README.md](infrastructure/tls/README.md) | `tls-init` & manual cert script, generated secret files, Windows/macOS/Linux/Firefox CA trust & regeneration |
 | **API Tests (Bruno)** | [tests/bruno/README.md](tests/bruno/README.md) | Isolated component & full Gateway integration runs, collections, environments, certificates, Postman v2.1 exports |
-| **Performance (Locust)** | [performance/README.md](performance/README.md) | Load-test scenario, rate-limit toggle, account seeding, Locust execution ([results](docs/performance-report.md)) |
+| **Performance (Locust)** | [tests/performance/README.md](tests/performance/README.md) | Load-test scenario, rate-limit toggle, account seeding, Locust execution ([results](docs/performance-report.md)) |
 | **API Walkthrough** | [docs/api-example.md](docs/api-example.md) | End-to-end `curl` example from registration to battle and history |
 | **OpenAPI Specs** | [docs/openapi/](docs/openapi/) | Committed OpenAPI snapshots (`gateway`, `auth`, `player`, `monster`, `encounter`, `simulator`) |
-| **Project Backlog** | [docs/development-verification/](docs/development-verification/) | Completed project backlog acceptance criteria (`Acceptance-Criteria.pdf`) and story dependencies (`Story-Dependencies.pdf`) |
+| **Project Backlog** | [docs/development-verification/](docs/development-verification/) | Official backlog (`Monster_Tamers_Backlog.xlsx`), acceptance criteria (`Acceptance-Criteria.pdf`), and story dependencies (`Story-Dependencies.pdf`) |
 | **Threat Model** | [docs/security/THREAT_MODEL.md](docs/security/THREAT_MODEL.md) | DFDs, trust boundaries, assets, attack surfaces, STRIDE register, and residual risks |
+| **Submission Deliverables** | [docs/](docs/) | Bundled copies of [Bruno/Postman exports](docs/bruno/), [Locust scripts](docs/performance/), and [GitHub Actions workflows](docs/workflows/) |
 | **Contributing** | [CONTRIBUTING.md](CONTRIBUTING.md) | Branch workflow and repository conventions |
 
 ## Repository Layout
@@ -41,9 +42,8 @@ monster-tamers/
 ├── frontend/                 React 19 + TypeScript + Vite standalone frontend
 ├── backend/                  Java 21 + Spring Boot 4 microservices & Docker Compose
 ├── infrastructure/           TLS/secret bootstrap (tls-init), hardened Postgres Dockerfile & smoke test
-├── tests/bruno/              Bruno component/integration collections & JSON exports
-├── performance/              Locust load-test scenario & account seeding script
-├── docs/                     Architecture SVG, OpenAPI YAML, backlog PDFs, security & report docs
+├── tests/                    Bruno collections/exports (`tests/bruno/`) & Locust load tests (`tests/performance/`)
+├── docs/                     Architecture SVG, OpenAPI YAML, backlog PDFs, security, report & submission copies (`bruno/`, `performance/`, `workflows/`)
 ├── .github/workflows/        GitHub Actions CI (backend, frontend, infrastructure)
 └── README.md
 ```
@@ -249,7 +249,7 @@ live in each linked guide.
 | **Bruno Gateway integration tests** | `./tests/bruno/run.sh gateway` | All valid (`2xx`) and invalid-input requests pass; HTML report in `tests/bruno/results/gateway.html` | [tests/bruno/README.md](tests/bruno/README.md) |
 | **Bruno isolated component tests** | `docker compose -f backend/compose.yaml -f backend/compose.component-tests.yaml up --build -d --wait && ./tests/bruno/run.sh component` | Direct component tests against Auth, Player, Monster, and Encounter pass; report in `tests/bruno/results/component.html` | [tests/bruno/README.md](tests/bruno/README.md) |
 | **End-to-end gameplay smoke test** | `./infrastructure/tests/gameplay-smoke.sh` | Registers 2 players, checks cross-account isolation, saves team, resolves battle via Gateway | [infrastructure/README.md](infrastructure/README.md#6-end-to-end-gameplay-smoke-test) |
-| **Locust performance tests** | `GATEWAY_RATE_LIMIT_ENABLED=false docker compose -f backend/compose.yaml up -d gateway-service && ./performance/create-accounts.sh 50 && docker compose -f backend/compose.yaml --profile performance run --rm locust` | 0% request failures; HTML & CSV reports in `performance/results/` | [performance/README.md](performance/README.md) |
+| **Locust performance tests** | `GATEWAY_RATE_LIMIT_ENABLED=false docker compose -f backend/compose.yaml up -d gateway-service && ./tests/performance/create-accounts.sh 50 && docker compose -f backend/compose.yaml --profile performance run --rm locust` | 0% request failures; HTML & CSV reports in `tests/performance/results/` | [tests/performance/README.md](tests/performance/README.md) |
 | **TLS, mTLS, DB-TLS & Trivy scans** | See verification & Trivy commands in guide | HTTPS/mTLS/PostgreSQL TLS active, plaintext & untrusted certs rejected, 0 fixable CRITICAL/HIGH image vulns | [infrastructure/README.md](infrastructure/README.md#runtime-and-security-verification) |
 | **GitHub Actions CI** | Runs on push/PR (`backend-ci.yml`, `frontend-ci.yml`, `infrastructure-ci.yml`) | All verify and security-scan jobs green in GitHub Actions tab | [infrastructure/README.md](infrastructure/README.md#github-actions-ci-workflows) |
 

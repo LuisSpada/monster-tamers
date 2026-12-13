@@ -1,0 +1,3197 @@
+{
+  "info": {
+    "name": "Monster Tamers",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "auth",
+      "item": [
+        {
+          "name": "Register - valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/registrations",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bruno-{{$timestamp}}@example.com\",\n  \"password\": \"Bruno-Test-2026!\",\n  \"confirmPassword\": \"Bruno-Test-2026!\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"newRegistrationId\", pm.response.json().registrationId);",
+                  "",
+                  "pm.test(\"responds with 202\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(202);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the registration id\", function() {",
+                  "  pm.expect(pm.response.json().registrationId).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register - passwords differ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/registrations",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bruno-mismatch@example.com\",\n  \"password\": \"Bruno-Test-2026!\",\n  \"confirmPassword\": \"Other-Test-2026!\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm registration - valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/registrations/{{registrationId}}/confirmation",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{confirmationCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 201\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm registration - malformed code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/registrations/{{registrationId}}/confirmation",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"abc\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh - no cookie",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{authUrl}}/api/auth/refresh",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - wrong password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"Wrong-Password-1\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"accessToken\", pm.response.json().accessToken);",
+                  "const cookies = pm.response.headers.all().filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value).join(\";\");",
+                  "const match = cookies.match(/refresh_token=([^;]+)/);",
+                  "pm.collectionVariables.set(\"refreshToken\", match ? match[1] : \"\");",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns an access token and a refresh cookie\", function() {",
+                  "  pm.expect(pm.response.json().accessToken).to.be.a(\"string\");",
+                  "  pm.expect(pm.collectionVariables.get(\"refreshToken\")).to.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh - valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "refresh_token={{refreshToken}}"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/refresh",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const cookies = pm.response.headers.all().filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value).join(\";\");",
+                  "const match = cookies.match(/refresh_token=([^;]+)/);",
+                  "pm.collectionVariables.set(\"refreshToken\", match ? match[1] : \"\");",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a new access token\", function() {",
+                  "  pm.expect(pm.response.json().accessToken).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout - valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "refresh_token={{refreshToken}}"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/logout",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 204\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout - wrong method",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authUrl}}/api/auth/logout",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 405\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(405);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "player",
+      "item": [
+        {
+          "name": "Get profile - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{playerUrl}}/api/players/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the player's nickname\", function() {",
+                  "  pm.expect(pm.response.json().nickname).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get profile - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{playerUrl}}/api/players/me",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get progress - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{playerUrl}}/api/players/me/progress",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the progress summary\", function() {",
+                  "  pm.expect(pm.response.json().collectionSize).to.be.a(\"number\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get progress - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{playerUrl}}/api/players/me/progress",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "monster",
+      "item": [
+        {
+          "name": "List species - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/species",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"speciesId\", pm.response.json()[0].id);",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the species catalogue\", function() {",
+                  "  pm.expect(pm.response.json()).to.be.an(\"array\").that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List species - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/species",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get species - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/species/{{speciesId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the requested species\", function() {",
+                  "  pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"speciesId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get species - unknown id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/species/00000000-0000-0000-0000-000000000000",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 404\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(404);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List monsters - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"monsterId\", pm.response.json()[0].id);",
+                  "pm.collectionVariables.set(\"teamMonsterIds\", JSON.stringify(pm.response.json().slice(0, 3).map(monster => monster.id)));",
+                  "pm.collectionVariables.set(\"levelledMonsterId\", pm.response.json().find(monster => monster.pendingPoints > 0).id);",
+                  "const levelled = pm.response.json().find(monster => monster.pendingPoints > 0);",
+                  "pm.collectionVariables.set(\"levelledPoints\", levelled.pendingPoints);",
+                  "pm.collectionVariables.set(\"levelledStrength\", levelled.stats.strength);",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the starter collection\", function() {",
+                  "  pm.expect(pm.response.json()).to.be.an(\"array\").that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List monsters - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get monster - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/{{monsterId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the requested monster\", function() {",
+                  "  pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"monsterId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get monster - unknown id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/00000000-0000-0000-0000-000000000000",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 404\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(404);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save team - valid",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": {{teamMonsterIds}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the saved team\", function() {",
+                  "  pm.expect(pm.response.json().monsterIds).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"teamMonsterIds\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save team - empty",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": []\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get team - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the saved team\", function() {",
+                  "  pm.expect(pm.response.json().monsterIds).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"teamMonsterIds\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get team - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Spend stat point - valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{monsterUrl}}/api/monsters/{{levelledMonsterId}}/stat-points",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stat\": \"strength\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"spends the pending point\", function() {",
+                  "  pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"levelledMonsterId\"));",
+                  "  pm.expect(pm.response.json().upgrades).to.be.an(\"array\").that.is.not.empty;",
+                  "});",
+                  "",
+                  "pm.test(\"applies the upgrade\", function() {",
+                  "  pm.expect(pm.response.json().pendingPoints).to.equal(Number(pm.collectionVariables.get(\"levelledPoints\")) - 1);",
+                  "  pm.expect(pm.response.json().stats.strength).to.equal(Number(pm.collectionVariables.get(\"levelledStrength\")) + 3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Spend stat point - unknown stat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{monsterUrl}}/api/monsters/{{monsterId}}/stat-points",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stat\": \"luck\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "encounter",
+      "item": [
+        {
+          "name": "List encounters - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"encounterId\", pm.response.json()[0].id);",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the encounters\", function() {",
+                  "  pm.expect(pm.response.json()).to.be.an(\"array\").that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List encounters - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get encounter - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/{{encounterId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the requested encounter\", function() {",
+                  "  pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"encounterId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get encounter - unknown id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/00000000-0000-0000-0000-000000000000",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 404\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(404);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start battle - valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{encounterUrl}}/api/encounters/{{encounterId}}/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": {{teamMonsterIds}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"battleId\", pm.response.json().id);",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the battle result\", function() {",
+                  "  pm.expect(pm.response.json().outcome).to.be.oneOf([\"victory\", \"defeat\"]);",
+                  "});",
+                  "",
+                  "pm.test(\"fights with the submitted team\", function() {",
+                  "  pm.expect(pm.response.json().participants.map(p => p.monsterId)).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"teamMonsterIds\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start battle - no monsters",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{encounterUrl}}/api/encounters/{{encounterId}}/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": []\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List battles - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"contains the played battle\", function() {",
+                  "  pm.expect(pm.response.json().map(battle => battle.id)).to.include(pm.collectionVariables.get(\"battleId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List battles - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/battles",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get battle - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/battles/{{battleId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the requested battle\", function() {",
+                  "  pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"battleId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get battle - unknown id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/battles/00000000-0000-0000-0000-000000000000",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 404\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(404);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "rules",
+      "item": [
+        {
+          "name": "Register - email taken",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/registrations",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"confirmPassword\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 409\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(409);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"auth.email_taken\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register - weak password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/registrations",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bruno-weak@example.com\",\n  \"password\": \"short\",\n  \"confirmPassword\": \"short\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"common.validation_failed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm registration - wrong code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/registrations/{{newRegistrationId}}/confirmation",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"000000\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"auth.confirmation_code_invalid\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm registration - reused code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/registrations/{{registrationId}}/confirmation",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{confirmationCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"is rejected\", function() {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400, 409]);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh - after logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "refresh_token={{refreshToken}}"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/refresh",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"auth.refresh_token_invalid\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get profile - tampered token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{playerUrl}}/api/players/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}tampered",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List monsters - tampered token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}tampered",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List battles - tampered token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}tampered",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save team - four monsters",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": [\"{{monsterId}}\", \"00000000-0000-0000-0000-000000000000\", \"10000000-0000-0000-0000-000000000000\", \"20000000-0000-0000-0000-000000000000\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"common.validation_failed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save team - duplicate monster",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": [\"{{monsterId}}\", \"{{monsterId}}\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 422\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(422);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"team.duplicate_monster\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get team - unchanged after rejected saves",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"keeps the saved team\", function() {",
+                  "  pm.expect(pm.response.json().monsterIds).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"teamMonsterIds\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start battle - four monsters",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{encounterUrl}}/api/encounters/{{encounterId}}/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": [\"{{monsterId}}\", \"00000000-0000-0000-0000-000000000000\", \"10000000-0000-0000-0000-000000000000\", \"20000000-0000-0000-0000-000000000000\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start battle - duplicate monster",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{encounterUrl}}/api/encounters/{{encounterId}}/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": [\"{{monsterId}}\", \"{{monsterId}}\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 422\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(422);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "isolation",
+      "item": [
+        {
+          "name": "Login - after confirmation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{pendingEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"the account confirmed in this run can log in\", function() {",
+                  "  pm.expect(pm.response.json().accessToken).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - other account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otherEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"otherAccessToken\", pm.response.json().accessToken);",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns its own access token\", function() {",
+                  "  pm.expect(pm.response.json().accessToken).to.be.a(\"string\").and.not.equal(pm.collectionVariables.get(\"accessToken\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List monsters - other account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"otherMonsterId\", pm.response.json()[0].id);",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"contains none of the first account's monsters\", function() {",
+                  "  const foreign = JSON.parse(pm.collectionVariables.get(\"teamMonsterIds\"));",
+                  "  const own = pm.response.json().map(monster => monster.id);",
+                  "  pm.expect(own).to.not.be.empty;",
+                  "  pm.expect(own.filter(id => foreign.includes(id))).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get monster - foreign",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/{{monsterId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 404\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(404);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"monster.not_found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Spend stat point - foreign monster",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{monsterUrl}}/api/monsters/{{monsterId}}/stat-points",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stat\": \"strength\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 404\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(404);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"monster.not_found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Spend stat point - no points",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{monsterUrl}}/api/monsters/{{otherMonsterId}}/stat-points",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stat\": \"strength\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 409\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(409);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"monster.no_stat_points\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save team - foreign monster",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": [\"{{monsterId}}\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 422\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(422);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"team.monster_not_owned\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get team - other account still empty",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"stores nothing from the rejected save\", function() {",
+                  "  pm.expect(pm.response.json().monsterIds).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start battle - foreign monster",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{encounterUrl}}/api/encounters/{{encounterId}}/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": [\"{{monsterId}}\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 422\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(422);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get battle - foreign",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/battles/{{battleId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 404\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(404);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List battles - other account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"shows no battle of another account\", function() {",
+                  "  pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get progress - other account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{playerUrl}}/api/players/me/progress",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"has its own untouched progress\", function() {",
+                  "  const progress = pm.response.json();",
+                  "  pm.expect(progress.wins).to.equal(0);",
+                  "  pm.expect(progress.losses).to.equal(0);",
+                  "  pm.expect(progress.encountersCleared).to.equal(0);",
+                  "  pm.expect(progress.teamSize).to.equal(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List encounters - other account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lockedEncounterId\", pm.response.json().find(encounter => encounter.order === 2).id);",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"does not inherit unlocked encounters\", function() {",
+                  "  const byOrder = pm.response.json().slice().sort((a, b) => a.order - b.order);",
+                  "  pm.expect(byOrder[0].status).to.equal(\"available\");",
+                  "  pm.expect(byOrder[1].status).to.equal(\"locked\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start battle - locked encounter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{encounterUrl}}/api/encounters/{{lockedEncounterId}}/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": [\"{{otherMonsterId}}\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 409\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(409);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "gameplay",
+      "item": [
+        {
+          "name": "List monsters - before battle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"monstersBefore\", JSON.stringify(pm.response.json().map(m => ({ id: m.id, level: m.level, xp: m.xp, pendingPoints: m.pendingPoints, stats: m.stats })).sort((a, b) => a.id.localeCompare(b.id))));",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the collection\", function() {",
+                  "  pm.expect(pm.response.json()).to.be.an(\"array\").that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get progress - before battle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{playerUrl}}/api/players/me/progress",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"progressBefore\", JSON.stringify(pm.response.json()));",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the battle record\", function() {",
+                  "  pm.expect(pm.response.json().wins + pm.response.json().losses).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start battle - rewards",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{encounterUrl}}/api/encounters/{{encounterId}}/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": {{teamMonsterIds}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"rewardBattle\", JSON.stringify(pm.response.json()));",
+                  "pm.collectionVariables.set(\"rewardBattleId\", pm.response.json().id);",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a finished battle for the team\", function() {",
+                  "  const battle = pm.response.json();",
+                  "  pm.expect(battle.encounterId).to.equal(pm.collectionVariables.get(\"encounterId\"));",
+                  "  pm.expect(battle.outcome).to.be.oneOf([\"victory\", \"defeat\"]);",
+                  "  pm.expect(battle.rounds).to.be.within(1, 10);",
+                  "  pm.expect(battle.events).to.not.be.empty;",
+                  "  pm.expect(battle.participants.map(p => p.monsterId)).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"teamMonsterIds\")));",
+                  "});",
+                  "",
+                  "pm.test(\"awards rewards matching the outcome\", function() {",
+                  "  const battle = pm.response.json();",
+                  "  const team = JSON.parse(pm.collectionVariables.get(\"teamMonsterIds\"));",
+                  "  pm.expect(battle.rewards.xp.map(x => x.monsterId)).to.have.members(team);",
+                  "  battle.rewards.xp.forEach(x => pm.expect(x.xpGained).to.be.at.least(battle.outcome === \"victory\" ? 1 : 0));",
+                  "  battle.rewards.levelUps.forEach(up => {",
+                  "    pm.expect(team).to.include(up.monsterId);",
+                  "    pm.expect(up.toLevel).to.be.above(up.fromLevel);",
+                  "    pm.expect(up.pointsGained).to.equal(up.toLevel - up.fromLevel);",
+                  "  });",
+                  "  if (battle.outcome === \"defeat\") {",
+                  "    pm.expect(battle.rewards.egg || null).to.equal(null);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List monsters - after battle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"monstersAfter\", JSON.stringify(pm.response.json().map(m => ({ id: m.id, level: m.level, xp: m.xp, pendingPoints: m.pendingPoints, stats: m.stats })).sort((a, b) => a.id.localeCompare(b.id))));",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"persists XP, levels and stat points\", function() {",
+                  "  const battle = JSON.parse(pm.collectionVariables.get(\"rewardBattle\"));",
+                  "  const before = JSON.parse(pm.collectionVariables.get(\"monstersBefore\"));",
+                  "  battle.rewards.xp.forEach(award => {",
+                  "    const old = before.find(m => m.id === award.monsterId);",
+                  "    const now = pm.response.json().find(m => m.id === award.monsterId);",
+                  "    const up = battle.rewards.levelUps.find(l => l.monsterId === award.monsterId);",
+                  "    if (up) {",
+                  "      pm.expect(now.level).to.equal(up.toLevel);",
+                  "      pm.expect(now.pendingPoints).to.equal(old.pendingPoints + up.pointsGained);",
+                  "    } else {",
+                  "      pm.expect(now.level).to.equal(old.level);",
+                  "      pm.expect(now.xp).to.equal(old.xp + award.xpGained);",
+                  "    }",
+                  "  });",
+                  "});",
+                  "",
+                  "pm.test(\"adds a hatched egg to the collection\", function() {",
+                  "  const egg = JSON.parse(pm.collectionVariables.get(\"rewardBattle\")).rewards.egg;",
+                  "  const before = JSON.parse(pm.collectionVariables.get(\"monstersBefore\"));",
+                  "  pm.expect(pm.response.json()).to.have.lengthOf(before.length + (egg ? 1 : 0));",
+                  "  if (egg) {",
+                  "    pm.expect(pm.response.json().map(m => m.id)).to.include(egg.id);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get battle - stored result",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/battles/{{rewardBattleId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns the stored outcome and rewards\", function() {",
+                  "  const battle = JSON.parse(pm.collectionVariables.get(\"rewardBattle\"));",
+                  "  pm.expect(pm.response.json().outcome).to.equal(battle.outcome);",
+                  "  pm.expect(pm.response.json().rewards).to.deep.equal(battle.rewards);",
+                  "  pm.expect(pm.response.json().events).to.have.lengthOf(battle.events.length);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get progress - after battle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{playerUrl}}/api/players/me/progress",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"progressAfter\", JSON.stringify(pm.response.json()));",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"counts the outcome\", function() {",
+                  "  const before = JSON.parse(pm.collectionVariables.get(\"progressBefore\"));",
+                  "  const victory = JSON.parse(pm.collectionVariables.get(\"rewardBattle\")).outcome === \"victory\";",
+                  "  pm.expect(pm.response.json().wins).to.equal(before.wins + (victory ? 1 : 0));",
+                  "  pm.expect(pm.response.json().losses).to.equal(before.losses + (victory ? 0 : 1));",
+                  "});",
+                  "",
+                  "pm.test(\"matches the collection and team\", function() {",
+                  "  const monsters = JSON.parse(pm.collectionVariables.get(\"monstersAfter\"));",
+                  "  pm.expect(pm.response.json().collectionSize).to.equal(monsters.length);",
+                  "  pm.expect(pm.response.json().teamSize).to.equal(JSON.parse(pm.collectionVariables.get(\"teamMonsterIds\")).length);",
+                  "  pm.expect(pm.response.json().pendingPoints).to.equal(monsters.reduce((sum, m) => sum + m.pendingPoints, 0));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List encounters - after battle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"unlocks the next encounter after a victory\", function() {",
+                  "  const byOrder = pm.response.json().slice().sort((a, b) => a.order - b.order);",
+                  "  if (JSON.parse(pm.collectionVariables.get(\"rewardBattle\")).outcome === \"victory\") {",
+                  "    pm.expect(byOrder[0].status).to.not.be.oneOf([\"available\", \"locked\"]);",
+                  "    pm.expect(byOrder[1].status).to.not.equal(\"locked\");",
+                  "  }",
+                  "});",
+                  "",
+                  "pm.test(\"agrees with the progress summary\", function() {",
+                  "  const progress = JSON.parse(pm.collectionVariables.get(\"progressAfter\"));",
+                  "  const cleared = pm.response.json().filter(e => ![\"available\", \"locked\"].includes(e.status));",
+                  "  pm.expect(progress.encountersCleared).to.equal(cleared.length);",
+                  "  pm.expect(progress.encountersTotal).to.equal(pm.response.json().length);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"accessToken\", pm.response.json().accessToken);",
+                  "",
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"starts a new session\", function() {",
+                  "  pm.expect(pm.response.json().accessToken).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List monsters - after new login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"keeps levels, XP, stats and points\", function() {",
+                  "  pm.expect(JSON.stringify(pm.response.json().map(m => ({ id: m.id, level: m.level, xp: m.xp, pendingPoints: m.pendingPoints, stats: m.stats })).sort((a, b) => a.id.localeCompare(b.id)))).to.equal(pm.collectionVariables.get(\"monstersAfter\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get team - after new login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"keeps the team\", function() {",
+                  "  pm.expect(pm.response.json().monsterIds).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"teamMonsterIds\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List battles - after new login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/api/encounters/battles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"keeps the history, newest first\", function() {",
+                  "  pm.expect(pm.response.json()[0].id).to.equal(pm.collectionVariables.get(\"rewardBattleId\"));",
+                  "  pm.expect(pm.response.json().map(b => b.id)).to.include(pm.collectionVariables.get(\"battleId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get progress - after new login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{playerUrl}}/api/players/me/progress",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"keeps the progress\", function() {",
+                  "  pm.expect(pm.response.json()).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"progressAfter\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "internal",
+      "item": [
+        {
+          "name": "Create player - valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{playerUrl}}/internal/players",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{internalToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"{{$randomUUID}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create player - missing account id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{playerUrl}}/internal/players",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{internalToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"common.validation_failed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create player - user token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{playerUrl}}/internal/players",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"{{$randomUUID}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 403\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(403);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get progress summary - valid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/internal/accounts/11111111-1111-1111-1111-111111111111/progress-summary",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{internalToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"returns an empty record for an unknown account\", function() {",
+                  "  const summary = pm.response.json();",
+                  "  pm.expect(summary.wins).to.equal(0);",
+                  "  pm.expect(summary.losses).to.equal(0);",
+                  "  pm.expect(summary.encountersCleared).to.equal(0);",
+                  "  pm.expect(summary.encountersTotal).to.be.above(0);",
+                  "  pm.expect(summary.finalBossDefeated).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get progress summary - malformed id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/internal/accounts/not-a-uuid/progress-summary",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{internalToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get progress summary - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{encounterUrl}}/internal/accounts/11111111-1111-1111-1111-111111111111/progress-summary",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 401\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

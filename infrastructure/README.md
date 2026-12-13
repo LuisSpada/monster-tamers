@@ -47,7 +47,7 @@ completely independent of the frontend:
 - **Optional profile:**
   - `performance` (`locust`, pinned `locustio/locust:2.37.10@sha256:...`) — runs
     Locust load tests inside the `backend` network (see
-    [performance/README.md](../performance/README.md))
+    [tests/performance/README.md](../tests/performance/README.md))
 - **Component-test override:** `backend/compose.component-tests.yaml` publishes
   internal ports `8081–8084` for isolated Bruno component runs (see
   [tests/bruno/README.md](../tests/bruno/README.md)).
@@ -232,7 +232,7 @@ manually via `workflow_dispatch`:
 
 | Workflow | Triggers | Jobs & Checks | Expected Outcome |
 |---|---|---|---|
-| [backend-ci.yml](../.github/workflows/backend-ci.yml) | PR & push (`main`, `release/v1`) touching `backend/**` | `verify` (`./mvnw clean verify`), `service-verify` (per-service matrix across all 6 services), `security-scan` (SpotBugs + FindSecBugs `spotbugs:check` + Trivy `fs` `vuln,secret` `CRITICAL,HIGH`) | All Maven/Testcontainers suites pass; 0 SpotBugs/FindSecBugs errors; 0 fixable CRITICAL/HIGH vulns or secrets |
+| [backend-ci.yml](../.github/workflows/backend-ci.yml) | PR & push (`main`, `release/v1`) touching `backend/**` | `prepare` (single shared Maven repository & wrapper cache using [ci-settings.xml](../backend/.mvn/ci-settings.xml)), `shared-verify` (`shared-contracts`, `shared-web`, `shared-outbox`), `service-verify` (per-service matrix across all 6 services), `security-scan` (SpotBugs + FindSecBugs `spotbugs:check` + Trivy `fs` `vuln,secret` `CRITICAL,HIGH`) | All Maven/Testcontainers suites pass; 0 SpotBugs/FindSecBugs errors; 0 fixable CRITICAL/HIGH vulns or secrets |
 | [frontend-ci.yml](../.github/workflows/frontend-ci.yml) | PR & push (`main`, `release/v1`) touching `frontend/**` | `verify` (`npm ci`, `npm run lint`, `npm test`, `npm run build`), `security-scan` (`npm audit --audit-level=high` + Trivy `fs` `vuln,secret` `CRITICAL,HIGH`) | Lint, Vitest, and production build pass; 0 high/critical npm or Trivy findings |
 | [infrastructure-ci.yml](../.github/workflows/infrastructure-ci.yml) | PR & push (`main`, `release/v1`) touching `compose.yaml`, `backend/**`, `frontend/**`, `infrastructure/**`, `tests/bruno/**` | Validates clean-clone Compose configs & frontend decoupling, builds all 9 images, bootstraps runtime TLS/secrets via `tls-init`, validates PKCS12 stores & git-ignore rules, Trivy-scans all 9 unique images (`CRITICAL,HIGH --ignore-unfixed`), checks non-root users across all 11 containers (6 backend + 4 Postgres PID 1 + frontend) and least-privilege secret isolation, boots backend via root `compose.yaml`, runs `gameplay-smoke.sh` and Bruno suites, starts standalone `frontend/compose.yaml`, verifies network isolation, HTTPS/CSP/CORS headers, plaintext/untrusted rejection, internal mTLS, PostgreSQL TLS, container health, and tears down both stacks | All security, decoupling, clean-clone bootstrap, TLS/mTLS/DB-TLS, smoke, Bruno, and health checks pass cleanly |
 

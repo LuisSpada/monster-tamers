@@ -1,32 +1,47 @@
+FROM scratch AS m2seed
+
 FROM maven:3.9.11-eclipse-temurin-21-alpine@sha256:922927df2c662cdd47ddb116443d6bec4696cfae3de1a0ddac8fcc7b87ce61ae AS build
 
 WORKDIR /workspace
 
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
+COPY .mvn/ci-settings.xml .mvn/ci-settings.xml
+COPY pom.xml ./
 
 COPY shared-contracts/pom.xml shared-contracts/pom.xml
 COPY shared-web/pom.xml shared-web/pom.xml
 COPY shared-outbox/pom.xml shared-outbox/pom.xml
-COPY simulator-service/pom.xml simulator-service/pom.xml
 COPY gateway-service/pom.xml gateway-service/pom.xml
 COPY auth-service/pom.xml auth-service/pom.xml
 COPY player-service/pom.xml player-service/pom.xml
 COPY monster-service/pom.xml monster-service/pom.xml
 COPY encounter-service/pom.xml encounter-service/pom.xml
-
-RUN sed -i 's/\r$//' mvnw \
-    && chmod +x mvnw
+COPY simulator-service/pom.xml simulator-service/pom.xml
 
 COPY shared-contracts/src shared-contracts/src
 COPY shared-web/src shared-web/src
 COPY simulator-service/src simulator-service/src
 
-RUN --mount=type=cache,target=/root/.m2,sharing=locked ./mvnw \
-    -pl simulator-service \
-    -am \
-    package \
-    -DskipTests
+RUN --mount=type=bind,from=m2seed,target=/tmp/m2seed \
+    --mount=type=cache,id=monster-tamers-m2,target=/root/.m2/repository,sharing=locked \
+    if [ ! -f /root/.m2/repository/.ci-seeded ] && [ -n "$(ls -A /tmp/m2seed 2>/dev/null)" ]; then \
+        cp -R /tmp/m2seed/. /root/.m2/repository/ \
+        && find /root/.m2/repository \( -name '*.lastUpdated' -o -name '_remote.repositories' \) -delete \
+        && touch /root/.m2/repository/.ci-seeded; \
+    fi \
+    && mvn \
+        --batch-mode \
+        --no-transfer-progress \
+        -s .mvn/ci-settings.xml \
+        -Dmaven.repo.local=/root/.m2/repository \
+        -Dmaven.artifact.threads=4 \
+        -Daether.transport.http.retryHandler.count=5 \
+        -Daether.transport.http.retryHandler.interval=3000 \
+        -Daether.transport.http.retryHandler.intervalMax=15000 \
+        -Daether.transport.http.retryHandler.serviceUnavailable=429,500,502,503,504 \
+        -pl simulator-service \
+        -am \
+        package \
+        -DskipTests
 
 RUN find simulator-service/target \
     -maxdepth 1 \
