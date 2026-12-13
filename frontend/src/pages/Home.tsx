@@ -147,7 +147,7 @@ function TeamCard({ team }: { team: Monster[] }) {
               </span>
             )}
             <div className="flex flex-1 items-end justify-center pt-4">
-              <MonsterAvatar monsterClass={m.monsterClass} variant={m.avatarVariant} size="md" label={m.name} className={cn("animate-float", FLOAT_STAGGER[i % 3])} />
+              <MonsterAvatar monsterClass={m.monsterClass} speciesName={m.name} variant={m.avatarVariant} size="md" label={m.name} className={cn("animate-float", FLOAT_STAGGER[i % 3])} />
             </div>
             <div className="mt-2 flex items-center justify-between gap-2">
               <span className="truncate font-pixel text-base font-semibold">{m.name}</span>
@@ -194,7 +194,7 @@ function NextEncounterCard({ encounter, total }: { encounter: Encounter; total: 
           </div>
           <div className="mt-2 flex gap-2">
             {e.opponents.map((opponent, i) => (
-              <MonsterAvatar key={opponent.id} monsterClass={opponent.monsterClass} variant={opponent.avatarVariant} size="sm" label={opponent.name} className={cn("animate-bob", FLOAT_STAGGER[i % 3])} />
+              <MonsterAvatar key={opponent.id} monsterClass={opponent.monsterClass} speciesName={opponent.name} variant={opponent.avatarVariant} size="sm" label={opponent.name} className={cn("animate-bob", FLOAT_STAGGER[i % 3])} />
             ))}
           </div>
         </div>

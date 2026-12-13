@@ -72,7 +72,7 @@ function TrainingPanel({ team }: { team: Monster[] }) {
         <ul className="space-y-3">
           {team.map((m) => (
             <li key={m.id} className="flex items-center gap-3">
-              <MonsterAvatar monsterClass={m.monsterClass} variant={m.avatarVariant} size="sm" label={`${m.name}, ${m.monsterClass}`} />
+              <MonsterAvatar monsterClass={m.monsterClass} speciesName={m.name} variant={m.avatarVariant} size="sm" label={`${m.name}, ${m.monsterClass}`} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="truncate font-medium">{m.name} <span className="text-xs text-muted">Lv. {m.level}</span></span>

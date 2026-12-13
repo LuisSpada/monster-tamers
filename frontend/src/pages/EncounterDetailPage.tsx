@@ -81,7 +81,7 @@ export function EncounterDetailPage() {
                 <ul className="space-y-2">
                   {encounter.opponents.map((o, i) => (
                     <li key={o.id} className="flex items-center gap-3 rounded-lg border border-line bg-inset/60 p-2">
-                      <MonsterAvatar monsterClass={o.monsterClass} variant={o.avatarVariant} size="sm" label={`${o.name}, ${o.monsterClass}`} className={cn("animate-bob", FLOAT_STAGGER[i % 3])} />
+                      <MonsterAvatar monsterClass={o.monsterClass} speciesName={o.name} variant={o.avatarVariant} size="sm" label={`${o.name}, ${o.monsterClass}`} className={cn("animate-bob", FLOAT_STAGGER[i % 3])} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium">{o.name}</div>
                         <div className="text-xs text-muted">Lv. {o.level}</div>
