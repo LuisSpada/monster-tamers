@@ -278,7 +278,7 @@ services:
       TLS_PASSWORD: ${TLS_PASSWORD:-}
 
   locust:
-    image: locustio/locust:2.37.10
+    image: locustio/locust:2.37.10@sha256:fe2b11f6d46bb12239c738c44c46d93a6d78d1ba4f679b9e3a673cc843d933ac
     profiles: [performance]
     working_dir: /mnt/locust
     volumes:
@@ -300,7 +300,7 @@ services:
       - backend
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.11-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-monster_tamers_auth}
       POSTGRES_USER: ${POSTGRES_USER:-monster_tamers_auth}
@@ -333,7 +333,7 @@ services:
       retries: 5
 
   player-postgres:
-    image: postgres:17-alpine
+    image: postgres:17.11-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     environment:
       POSTGRES_DB: ${PLAYER_POSTGRES_DB:-monster_tamers_player}
       POSTGRES_USER: ${PLAYER_POSTGRES_USER:-monster_tamers_player}
@@ -366,7 +366,7 @@ services:
       retries: 5
 
   monster-postgres:
-    image: postgres:17-alpine
+    image: postgres:17.11-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     environment:
       POSTGRES_DB: ${MONSTER_POSTGRES_DB:-monster_tamers_monster}
       POSTGRES_USER: ${MONSTER_POSTGRES_USER:-monster_tamers_monster}
@@ -399,7 +399,7 @@ services:
       retries: 5
 
   encounter-postgres:
-    image: postgres:17-alpine
+    image: postgres:17.11-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     environment:
       POSTGRES_DB: ${ENCOUNTER_POSTGRES_DB:-monster_tamers_encounter}
       POSTGRES_USER: ${ENCOUNTER_POSTGRES_USER:-monster_tamers_encounter}
