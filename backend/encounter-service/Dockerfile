@@ -22,7 +22,7 @@ COPY shared-contracts/src shared-contracts/src
 COPY shared-web/src shared-web/src
 COPY encounter-service/src encounter-service/src
 
-RUN --mount=type=cache,target=/root/.m2 ./mvnw \
+RUN --mount=type=cache,target=/root/.m2,sharing=locked ./mvnw \
     -pl encounter-service \
     -am \
     package \

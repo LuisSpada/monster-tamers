@@ -110,8 +110,8 @@ encounter-service -> monster-service, simulator-service
 All internal calls validate the CA via `truststore.p12`, present their service's
 `server.p12` client certificate (mTLS), and carry a 60-second `SCOPE_internal`
 service JWT. See [infrastructure/README.md](../infrastructure/README.md#3-verify-internal-mtls)
-to verify mTLS and [docs/report-draft.md](../docs/report-draft.md#9-security--auth-and-authorization)
-for the detailed JWT/session design.
+to verify mTLS and [docs/security/THREAT_MODEL.md](../docs/security/THREAT_MODEL.md)
+for the security architecture.
 
 ---
 
