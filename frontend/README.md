@@ -4,7 +4,7 @@ The Monster Tamers frontend is a **React `19.3`**, **TypeScript `5.9`**, and
 **Vite `8.3`** single-page application styled with **Tailwind CSS `4.3`** and
 tested with **Vitest `5.0`** (Node.js **24**).
 
-- For starting the complete Docker stack (`https://localhost:3000`), see the
+- For starting the backend Docker stack (`https://localhost:8080`), see the
   root [README.md](../README.md).
 - For trusting the local development CA in your browser, see
   [infrastructure/tls/README.md](../infrastructure/tls/README.md#trusting-the-local-ca-in-browsers-and-os-stores).
@@ -75,18 +75,31 @@ require the backend stack to be running.
 
 ## Docker & Nginx Container
 
-`frontend/Dockerfile` builds static assets in `node:24-alpine` (`VITE_API_MODE=http`)
-and serves them via a SHA-pinned unprivileged Nginx image
+The frontend runs outside `backend/compose.yaml` and is never attached to
+the private `backend` Docker network. Launch it independently from the
+repository root:
+
+```bash
+docker compose -f frontend/compose.yaml up --build -d --wait
+```
+
+`frontend/Dockerfile` builds static assets in `node:24-alpine` with
+`VITE_API_MODE=http` and `VITE_GATEWAY_BASE_URL=https://localhost:8080` and
+serves them via a SHA-pinned unprivileged Nginx image
 (`nginxinc/nginx-unprivileged:alpine-slim`, `USER 101`, port `8080`,
-`frontend/nginx.conf`), exposed by `backend/compose.yaml` at
+`frontend/nginx.conf`), exposed by `frontend/compose.yaml` at
 `https://localhost:3000`:
 
 - Serves TLS 1.2/1.3 using `/run/tls/server.crt` and `/run/tls/server.key`.
-- Adds `Content-Security-Policy`, `X-Content-Type-Options: nosniff`,
-  `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer` on all responses.
-- Reverse-proxies `/api/` to `https://gateway-service:8080` while verifying
-  `/run/tls/ca.crt`.
-- Falls back non-API paths to `/index.html` for `BrowserRouter` SPA routes
+- Adds `Content-Security-Policy` (with `connect-src 'self' https://localhost:8080`),
+  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and
+  `Referrer-Policy: no-referrer` on all responses.
+- Serves static SPA assets only (no `/api/` reverse proxy). The browser calls
+  `https://localhost:8080/api` directly over HTTPS using Gateway CORS
+  (`allowCredentials: true`) and `HttpOnly; Secure; SameSite=Strict` refresh
+  cookies (both `https://localhost:3000` and `https://localhost:8080` are
+  schemefully same-site).
+- Falls back client-side routes to `/index.html` for `BrowserRouter` SPA paths
   (`/collection`, `/monsters`, `/team`, `/encounters`, `/history`, `/profile`).
 
 ---

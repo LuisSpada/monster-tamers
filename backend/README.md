@@ -76,7 +76,6 @@ Each service exposes `/actuator/health` and `/actuator/info`.
 
 | Service | Port | Docker Protocol | Host Exposed |
 |---|---:|---|---|
-| `frontend` (Nginx) | `8080 → 3000` | HTTPS (non-root, proxies `/api/` to Gateway) | `https://localhost:3000` |
 | `gateway-service` | `8080` | HTTPS (one-way TLS edge, mTLS client downstream) | `https://localhost:8080` |
 | `auth-service` | `8081` | mTLS (`server.ssl.client-auth=need`) | Private `backend` network |
 | `player-service` | `8082` | mTLS (`server.ssl.client-auth=need`) | Private `backend` network |
@@ -102,7 +101,6 @@ at `https://localhost:8080/swagger-ui.html`; committed OpenAPI snapshots live in
 ### Internal Service-to-Service Calls
 
 ```text
-frontend (Nginx)  -> gateway-service
 gateway-service   -> auth-service, player-service, monster-service, encounter-service
 auth-service      -> player-service
 player-service    -> monster-service, encounter-service

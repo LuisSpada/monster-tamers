@@ -283,33 +283,6 @@ services:
       start_period: 30s
       retries: 3
 
-  frontend:
-    build: ../frontend
-    ports:
-      - "3000:8080"
-    volumes:
-      - ../infrastructure/runtime/tls/frontend/server.crt:/run/tls/server.crt:ro
-      - ../infrastructure/runtime/tls/frontend/server.key:/run/tls/server.key:ro
-      - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
-    depends_on:
-      gateway-service:
-        condition: service_healthy
-    networks:
-      - backend
-    healthcheck:
-      test:
-        - CMD
-        - wget
-        - --ca-certificate=/run/tls/ca.crt
-        - --no-verbose
-        - --tries=1
-        - --spider
-        - https://127.0.0.1:8080/
-      interval: 30s
-      timeout: 5s
-      start_period: 10s
-      retries: 3
-
   tls-init:
     build: ../infrastructure/tls
     profiles: [setup]
