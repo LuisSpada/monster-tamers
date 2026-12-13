@@ -109,8 +109,6 @@ serves them via a SHA-pinned `alpine:3.25.0` unprivileged Nginx runtime
   memory (`src/api/authSession.ts`), paired with an `HttpOnly` / `Secure` /
   `SameSite=Strict` refresh cookie (`/api/auth`), silent startup session
   restore, and single-flight `401` refresh-and-retry in `src/api/httpClient.ts`.
-  See [docs/report-draft.md](../docs/report-draft.md#9-security--auth-and-authorization)
-  for the full auth/session design.
 - **UI & storage:** The sidebar is desktop-persistent and collapsible on mobile
   (backdrop, `Escape`, or navigation click). Only the light/dark theme
   preference is persisted in `localStorage`.

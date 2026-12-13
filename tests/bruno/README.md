@@ -5,13 +5,13 @@ integration tests** for the Auth, Player, Monster, and Encounter services. Publi
 
 ## Layout
 
-- `auth/`, `player/`, `monster/`, `encounter/` â€” Bruno `.bru` requests grouped
+- `auth/`, `player/`, `monster/`, `encounter/` — Bruno `.bru` requests grouped
   by service
-- `environments/component.bru` â€” targets each internal service directly
-  (`https://localhost:8081`â€“`8084`) for component tests
-- `environments/gateway.bru` â€” targets the API Gateway (`https://localhost:8080`)
+- `environments/component.bru` — targets each internal service directly
+  (`https://localhost:8081`–`8084`) for component tests
+- `environments/gateway.bru` — targets the API Gateway (`https://localhost:8080`)
   for full-stack integration tests
-- `export/` â€” Postman v2.1 JSON exports of the collection and both environments
+- `export/` — Postman v2.1 JSON exports of the collection and both environments
   (`monster-tamers.postman_collection.json`,
   `component.postman_environment.json`, `gateway.postman_environment.json`),
   importable into Bruno or Postman
@@ -58,7 +58,7 @@ With the standard stack running (`docker compose -f backend/compose.yaml up --bu
 ### 2. Isolated Component Tests
 
 Start the stack with the component-test overlay that publishes internal service
-ports `8081â€“8084` to `localhost`:
+ports `8081–8084` to `localhost`:
 
 ```bash
 docker compose -f backend/compose.yaml -f backend/compose.component-tests.yaml up --build -d --wait

@@ -23,7 +23,7 @@ COPY shared-web/src shared-web/src
 COPY shared-outbox/src shared-outbox/src
 COPY auth-service/src auth-service/src
 
-RUN --mount=type=cache,target=/root/.m2 ./mvnw \
+RUN --mount=type=cache,target=/root/.m2,sharing=locked ./mvnw \
     -pl auth-service \
     -am \
     package \

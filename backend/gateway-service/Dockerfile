@@ -21,7 +21,7 @@ RUN sed -i 's/\r$//' mvnw \
 COPY shared-contracts/src shared-contracts/src
 COPY gateway-service/src gateway-service/src
 
-RUN --mount=type=cache,target=/root/.m2 ./mvnw \
+RUN --mount=type=cache,target=/root/.m2,sharing=locked ./mvnw \
     -pl gateway-service \
     -am \
     package \

@@ -30,8 +30,7 @@ dedicated guides below:
 | **API Walkthrough** | [docs/api-example.md](docs/api-example.md) | End-to-end `curl` example from registration to battle and history |
 | **OpenAPI Specs** | [docs/openapi/](docs/openapi/) | Committed OpenAPI snapshots (`gateway`, `auth`, `player`, `monster`, `encounter`, `simulator`) |
 | **Project Backlog** | [docs/development-verification/](docs/development-verification/) | Completed project backlog acceptance criteria (`Acceptance-Criteria.pdf`) and story dependencies (`Story-Dependencies.pdf`) |
-| **Threat Model** | [docs/requirements/security/THREAT_MODEL.md](docs/requirements/security/THREAT_MODEL.md) | DFDs, trust boundaries, assets, attack surfaces, STRIDE register, and residual risks |
-| **Report Source Material** | [docs/report-draft.md](docs/report-draft.md) | Architecture & Security Smells Audit, user-story status, game rules, and staged material for the final report |
+| **Threat Model** | [docs/security/THREAT_MODEL.md](docs/security/THREAT_MODEL.md) | DFDs, trust boundaries, assets, attack surfaces, STRIDE register, and residual risks |
 | **Contributing** | [CONTRIBUTING.md](CONTRIBUTING.md) | Branch workflow and repository conventions |
 
 ## Repository Layout
@@ -72,9 +71,8 @@ monster-tamers/
   server-side.
 
 For module responsibilities, ports, and Gateway routes see
-[backend/README.md](backend/README.md). For design rationale, game rules, and
-the Architecture & Security Smells Audit see
-[docs/report-draft.md](docs/report-draft.md).
+[backend/README.md](backend/README.md). For trust boundaries and security
+controls see [docs/security/THREAT_MODEL.md](docs/security/THREAT_MODEL.md).
 
 ---
 
