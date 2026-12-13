@@ -1,4 +1,4 @@
-FROM maven:3.9.11-eclipse-temurin-21-alpine AS build
+FROM maven:3.9.11-eclipse-temurin-21-alpine@sha256:922927df2c662cdd47ddb116443d6bec4696cfae3de1a0ddac8fcc7b87ce61ae AS build
 
 WORKDIR /workspace
 
@@ -35,13 +35,11 @@ RUN find gateway-service/target \
     -exec cp {} /workspace/service.jar \;
 
 # added deterministic image handle to pin dependencies
-FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 WORKDIR /app
 
-# Patch lagging Alpine 3.24.4 base packages (busybox, openssl, sqlite-libs) until upstream Temurin rebuilds
-RUN apk upgrade --no-cache \
-    && apk add --no-cache wget \
+RUN apk add --no-cache openjdk21-jre-headless wget \
     && addgroup -S app \
     && adduser -S -G app app
 

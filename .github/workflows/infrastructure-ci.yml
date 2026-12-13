@@ -3,6 +3,7 @@ name: Infrastructure CI
 on:
   pull_request:
     paths:
+      - "compose.yaml"
       - "backend/**"
       - "frontend/**"
       - "infrastructure/**"
@@ -13,6 +14,7 @@ on:
       - main
       - release/v1
     paths:
+      - "compose.yaml"
       - "backend/**"
       - "frontend/**"
       - "infrastructure/**"
@@ -44,75 +46,48 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Generate temporary TLS certificates
-        shell: pwsh
-        run: |
-          $password = "CiTls2026-Temporary-Password"
-
-          ./infrastructure/tls/generate-local-certificates.ps1 `
-            -Password $password `
-            -Force
-
-      - name: Make mounted TLS paths container-readable
+      - name: Validate Docker Compose configuration on clean clone
         shell: bash
         run: |
           set -euo pipefail
 
-          find infrastructure/runtime/tls \
-            -type d \
-            -exec chmod 755 {} \;
+          docker compose config --quiet
 
-          chmod 644 \
-            infrastructure/runtime/tls/ca.crt \
-            infrastructure/runtime/tls/truststore.p12 \
-            infrastructure/runtime/tls/tls-password.txt
+          if docker compose config --services | grep -qx 'frontend'; then
+            echo "Root compose.yaml must not define the frontend service."
+            exit 1
+          fi
 
-          find infrastructure/runtime/tls \
-            -mindepth 2 \
-            -maxdepth 2 \
-            -type f \
-            \( -name "server.p12" -o -name "server.crt" \) \
-            -exec chmod 644 {} \;
+          docker compose \
+            -f backend/compose.yaml \
+            config --quiet
 
-          chmod 644 infrastructure/runtime/tls/frontend/server.key
+          if docker compose -f backend/compose.yaml config --services | grep -qx 'frontend'; then
+            echo "backend/compose.yaml must not define the frontend service."
+            exit 1
+          fi
 
-          echo "TLS directory permissions:"
+          docker compose \
+            -f frontend/compose.yaml \
+            config --quiet
 
-          find infrastructure/runtime/tls \
-            -maxdepth 2 \
-            -type d \
-            -printf "%m %p\n"
-
-          echo "Mounted TLS file permissions:"
-
-          stat \
-            --format="%a %U:%G %n" \
-            infrastructure/runtime/tls/simulator-service/server.p12 \
-            infrastructure/runtime/tls/ca.crt \
-            infrastructure/runtime/tls/truststore.p12 \
-            infrastructure/runtime/tls/tls-password.txt
-
-      - name: Generate temporary JWT secret
+      - name: Build application images
         shell: bash
         run: |
           set -euo pipefail
 
-          openssl rand -base64 48 | tr -d '\n' > infrastructure/runtime/jwt-secret.txt
-          chmod 644 infrastructure/runtime/jwt-secret.txt
+          docker compose build
 
-          openssl rand -base64 32 | tr -d '\n' > infrastructure/runtime/email-encryption-key.txt
-          chmod 644 infrastructure/runtime/email-encryption-key.txt
+          docker compose \
+            -f frontend/compose.yaml \
+            build
 
-      - name: Generate temporary DB password secrets
+      - name: Bootstrap runtime TLS and secrets via tls-init
         shell: bash
         run: |
           set -euo pipefail
 
-          mkdir -p infrastructure/runtime/db-passwords
-          for db in auth player monster encounter; do
-            openssl rand -base64 32 | tr -d '\n' > "infrastructure/runtime/db-passwords/${db}.txt"
-            chmod 644 "infrastructure/runtime/db-passwords/${db}.txt"
-          done
+          LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose run --rm tls-init
 
       - name: Validate generated TLS stores
         shell: bash
@@ -123,8 +98,7 @@ jobs:
             cat infrastructure/runtime/tls/tls-password.txt
           )"
 
-          test "$password" = \
-            "CiTls2026-Temporary-Password"
+          test -n "$password"
 
           keytool -list \
             -keystore infrastructure/runtime/tls/truststore.p12 \
@@ -186,47 +160,19 @@ jobs:
 
           git check-ignore \
             infrastructure/runtime/db-passwords/auth.txt
-            
+
           git check-ignore \
             infrastructure/runtime/email-encryption-key.txt
 
+          git check-ignore \
+            infrastructure/runtime/mounts/auth-service/secrets/jwt_secret
+
           if git ls-files |
-            grep -E 'runtime/tls|runtime/db-passwords|\.p12$|\.key$|tls-password'
+            grep -E 'runtime/tls|runtime/db-passwords|runtime/mounts|\.p12$|\.key$|tls-password'
           then
             echo "Generated TLS or DB secret material must not be tracked."
             exit 1
           fi
-
-      - name: Validate Docker Compose configuration
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          docker compose \
-            -f backend/compose.yaml \
-            config --quiet
-
-          if docker compose -f backend/compose.yaml config --services | grep -qx 'frontend'; then
-            echo "backend/compose.yaml must not define the frontend service."
-            exit 1
-          fi
-
-          docker compose \
-            -f frontend/compose.yaml \
-            config --quiet
-
-      - name: Build application images
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          docker compose \
-            -f backend/compose.yaml \
-            build
-
-          docker compose \
-            -f frontend/compose.yaml \
-            build
 
       - name: Set up Trivy
         uses: aquasecurity/setup-trivy@v0.3.1
@@ -240,7 +186,7 @@ jobs:
             {
               docker compose -f backend/compose.yaml config --images | grep '^backend-'
               docker compose -f frontend/compose.yaml config --images | grep '^frontend-'
-            }
+            } | sort -u
           )"
 
           test -n "$images"
@@ -313,8 +259,8 @@ jobs:
           # The smoke and Bruno runs exceed the default 120 requests per minute.
           GATEWAY_RATE_LIMIT_CAPACITY: "2000"
         run: |
-          docker compose \
-            -f backend/compose.yaml \
+          LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose \
+            -f compose.yaml \
             -f backend/compose.component-tests.yaml \
             up -d --wait --wait-timeout 300
 
@@ -615,6 +561,69 @@ jobs:
             echo "$svc active_ssl_connections=$ssl_conns"
             test "$ssl_conns" -ge 1
           done
+
+      - name: Verify all containers run in non-root user mode
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for svc in \
+            gateway-service \
+            auth-service \
+            player-service \
+            monster-service \
+            encounter-service \
+            simulator-service
+          do
+            uid="$(docker compose exec -T "$svc" id -u)"
+            user="$(docker compose exec -T "$svc" id -un)"
+            echo "$svc -> uid=$uid ($user)"
+            test "$uid" -ne 0
+          done
+
+          frontend_uid="$(docker compose -f frontend/compose.yaml exec -T frontend id -u)"
+          frontend_user="$(docker compose -f frontend/compose.yaml exec -T frontend id -un)"
+          echo "frontend -> uid=$frontend_uid ($frontend_user)"
+          test "$frontend_uid" -ne 0
+
+          for db in postgres player-postgres monster-postgres encounter-postgres; do
+            proc_info="$(docker compose exec -T "$db" ps -o pid,user,comm | awk '$1 == 1 {print $1, $2, $3}')"
+            db_user="$(echo "$proc_info" | awk '{print $2}')"
+            db_uid="$(docker compose exec -T "$db" id -u "$db_user")"
+            echo "$db PID 1 -> $proc_info (uid=$db_uid)"
+            test "$db_uid" -ne 0
+            test "$db_user" = "postgres"
+          done
+
+      - name: Verify least-privilege TLS and secret mounts
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for svc in \
+            gateway-service \
+            auth-service \
+            player-service \
+            monster-service \
+            encounter-service \
+            simulator-service \
+            postgres \
+            player-postgres \
+            monster-postgres \
+            encounter-postgres
+          do
+            docker compose exec -T "$svc" sh -c 'test ! -e /run/tls/ca.key'
+          done
+          docker compose -f frontend/compose.yaml exec -T frontend sh -c 'test ! -e /run/tls/ca.key'
+
+          test "$(docker compose exec -T gateway-service sh -c 'ls -1 /run/secrets | sort | tr "\n" " "')" = "tls_password "
+          test "$(docker compose exec -T simulator-service sh -c 'ls -1 /run/secrets | sort | tr "\n" " "')" = "jwt_secret tls_password "
+
+          for svc in player-service monster-service encounter-service; do
+            docker compose exec -T "$svc" sh -c 'test ! -e /run/secrets/auth_db_password && test ! -e /run/secrets/email_encryption_key'
+          done
+
+          echo "Least-privilege TLS and secret mount isolation verified."
 
       - name: Verify container health
         shell: bash

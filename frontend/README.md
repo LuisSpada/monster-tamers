@@ -83,12 +83,11 @@ repository root:
 docker compose -f frontend/compose.yaml up --build -d --wait
 ```
 
-`frontend/Dockerfile` builds static assets in `node:24-alpine` with
-`VITE_API_MODE=http` and `VITE_GATEWAY_BASE_URL=https://localhost:8080` and
-serves them via a SHA-pinned unprivileged Nginx image
-(`nginxinc/nginx-unprivileged:alpine-slim`, `USER 101`, port `8080`,
-`frontend/nginx.conf`), exposed by `frontend/compose.yaml` at
-`https://localhost:3000`:
+`frontend/Dockerfile` builds static assets in SHA-pinned `node:24.24.0-alpine`
+with `VITE_API_MODE=http` and `VITE_GATEWAY_BASE_URL=https://localhost:8080` and
+serves them via a SHA-pinned `alpine:3.25.0` unprivileged Nginx runtime
+(`USER nginx`, port `8080`, `frontend/nginx.conf`), exposed by
+`frontend/compose.yaml` at `https://localhost:3000`:
 
 - Serves TLS 1.2/1.3 using `/run/tls/server.crt` and `/run/tls/server.key`.
 - Adds `Content-Security-Policy` (with `connect-src 'self' https://localhost:8080`),

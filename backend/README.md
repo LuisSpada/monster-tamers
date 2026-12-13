@@ -177,7 +177,7 @@ cp backend/.env.example backend/.env
 `auth-service` supports two confirmation-email modes:
 
 - **`MAIL_MODE=logging` (default):** writes the recipient, registration ID, and
-  6-digit confirmation code to `auth-service` logs (`docker compose -f backend/compose.yaml logs -f auth-service`).
+  6-digit confirmation code to `auth-service` logs (`docker compose logs -f auth-service`).
   Intended strictly for local development and CI—never use in production.
 - **`MAIL_MODE=smtp`:** sends confirmation emails through any provider-neutral
   SMTP server (Mailtrap, Brevo, SendGrid, SES, or local Mailpit). `auth-service`

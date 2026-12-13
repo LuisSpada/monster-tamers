@@ -1,3 +1,5 @@
+name: backend
+
 services:
   gateway-service:
     build:
@@ -28,12 +30,11 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - ../infrastructure/runtime/tls/gateway-service/server.p12:/run/tls/server.p12:ro
-      - ../infrastructure/runtime/tls/truststore.p12:/run/tls/truststore.p12:ro
-      - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
-    secrets:
-      - tls_password
+      - ../infrastructure/runtime/mounts/gateway-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/gateway-service/secrets:/run/secrets:ro
     depends_on:
+      tls-init:
+        condition: service_completed_successfully
       auth-service:
         condition: service_healthy
       player-service:
@@ -91,15 +92,11 @@ services:
       MAIL_READ_TIMEOUT_MS: ${MAIL_READ_TIMEOUT_MS:-5000}
       MAIL_WRITE_TIMEOUT_MS: ${MAIL_WRITE_TIMEOUT_MS:-5000}
     volumes:
-      - ../infrastructure/runtime/tls/auth-service/server.p12:/run/tls/server.p12:ro
-      - ../infrastructure/runtime/tls/truststore.p12:/run/tls/truststore.p12:ro
-      - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
-    secrets:
-      - tls_password
-      - jwt_secret
-      - auth_db_password
-      - email_encryption_key
+      - ../infrastructure/runtime/mounts/auth-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/auth-service/secrets:/run/secrets:ro
     depends_on:
+      tls-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       player-service:
@@ -137,14 +134,11 @@ services:
       MONSTER_BASE_URL: ${MONSTER_BASE_URL:-https://monster-service:8083}
       ENCOUNTER_BASE_URL: ${PLAYER_ENCOUNTER_BASE_URL:-https://encounter-service:8084}
     volumes:
-      - ../infrastructure/runtime/tls/player-service/server.p12:/run/tls/server.p12:ro
-      - ../infrastructure/runtime/tls/truststore.p12:/run/tls/truststore.p12:ro
-      - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
-    secrets:
-      - tls_password
-      - jwt_secret
-      - player_db_password
+      - ../infrastructure/runtime/mounts/player-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/player-service/secrets:/run/secrets:ro
     depends_on:
+      tls-init:
+        condition: service_completed_successfully
       player-postgres:
         condition: service_healthy
       monster-service:
@@ -179,14 +173,11 @@ services:
       MONSTER_DATABASE_URL: jdbc:postgresql://monster-postgres:5432/${MONSTER_POSTGRES_DB:-monster_tamers_monster}?sslmode=verify-full&sslrootcert=/run/tls/ca.crt
       MONSTER_DATABASE_USERNAME: ${MONSTER_POSTGRES_USER:-monster_tamers_monster}
     volumes:
-      - ../infrastructure/runtime/tls/monster-service/server.p12:/run/tls/server.p12:ro
-      - ../infrastructure/runtime/tls/truststore.p12:/run/tls/truststore.p12:ro
-      - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
-    secrets:
-      - tls_password
-      - jwt_secret
-      - monster_db_password
+      - ../infrastructure/runtime/mounts/monster-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/monster-service/secrets:/run/secrets:ro
     depends_on:
+      tls-init:
+        condition: service_completed_successfully
       monster-postgres:
         condition: service_healthy
     networks:
@@ -226,14 +217,11 @@ services:
       SIMULATOR_CONNECT_TIMEOUT: ${SIMULATOR_CONNECT_TIMEOUT:-2s}
       SIMULATOR_READ_TIMEOUT: ${SIMULATOR_READ_TIMEOUT:-5s}
     volumes:
-      - ../infrastructure/runtime/tls/encounter-service/server.p12:/run/tls/server.p12:ro
-      - ../infrastructure/runtime/tls/truststore.p12:/run/tls/truststore.p12:ro
-      - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
-    secrets:
-      - tls_password
-      - jwt_secret
-      - encounter_db_password
+      - ../infrastructure/runtime/mounts/encounter-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/encounter-service/secrets:/run/secrets:ro
     depends_on:
+      tls-init:
+        condition: service_completed_successfully
       encounter-postgres:
         condition: service_healthy
       monster-service:
@@ -264,14 +252,12 @@ services:
       SERVER_SSL_KEY_ALIAS: simulator-service
       SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
       SERVER_SSL_TRUST_STORE_TYPE: PKCS12
-
     volumes:
-      - ../infrastructure/runtime/tls/simulator-service/server.p12:/run/tls/server.p12:ro
-      - ../infrastructure/runtime/tls/truststore.p12:/run/tls/truststore.p12:ro
-      - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
-    secrets:
-      - tls_password
-      - jwt_secret
+      - ../infrastructure/runtime/mounts/simulator-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/simulator-service/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
     networks:
       - backend
     healthcheck:
@@ -285,19 +271,23 @@ services:
 
   tls-init:
     build: ../infrastructure/tls
-    profiles: [setup]
+    restart: "no"
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     volumes:
       - ..:/repo
     environment:
       TLS_PASSWORD: ${TLS_PASSWORD:-}
 
   locust:
-    image: locustio/locust:2.37.10
+    image: locustio/locust:2.37.10@sha256:fe2b11f6d46bb12239c738c44c46d93a6d78d1ba4f679b9e3a673cc843d933ac
     profiles: [performance]
     working_dir: /mnt/locust
     volumes:
       - ../performance:/mnt/locust
-      - ../infrastructure/runtime/tls/ca.crt:/run/tls/ca.crt:ro
+      - ../infrastructure/runtime/mounts/locust/tls:/run/tls:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
     command: >
       -f locustfile.py
       --host https://gateway-service:8080
@@ -311,24 +301,25 @@ services:
       - backend
 
   postgres:
-    image: postgres:17-alpine
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-monster_tamers_auth}
       POSTGRES_USER: ${POSTGRES_USER:-monster_tamers_auth}
       POSTGRES_PASSWORD_FILE: /run/secrets/auth_db_password
     volumes:
       - auth-postgres-data:/var/lib/postgresql/data
-      - ../infrastructure/runtime/tls/postgres/server.crt:/run/tls/server.crt:ro
-      - ../infrastructure/runtime/tls/postgres/server.key:/run/tls/server.key:ro
-    secrets:
-      - auth_db_password
+      - ../infrastructure/runtime/mounts/postgres/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/postgres/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
     entrypoint:
       - sh
       - -c
       - |
         cp /run/tls/server.crt /tmp/server.crt
         cp /run/tls/server.key /tmp/server.key
-        chown postgres:postgres /tmp/server.crt /tmp/server.key
         chmod 644 /tmp/server.crt
         chmod 600 /tmp/server.key
         exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
@@ -343,24 +334,25 @@ services:
       retries: 5
 
   player-postgres:
-    image: postgres:17-alpine
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
     environment:
       POSTGRES_DB: ${PLAYER_POSTGRES_DB:-monster_tamers_player}
       POSTGRES_USER: ${PLAYER_POSTGRES_USER:-monster_tamers_player}
       POSTGRES_PASSWORD_FILE: /run/secrets/player_db_password
     volumes:
       - player-postgres-data:/var/lib/postgresql/data
-      - ../infrastructure/runtime/tls/player-postgres/server.crt:/run/tls/server.crt:ro
-      - ../infrastructure/runtime/tls/player-postgres/server.key:/run/tls/server.key:ro
-    secrets:
-      - player_db_password
+      - ../infrastructure/runtime/mounts/player-postgres/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/player-postgres/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
     entrypoint:
       - sh
       - -c
       - |
         cp /run/tls/server.crt /tmp/server.crt
         cp /run/tls/server.key /tmp/server.key
-        chown postgres:postgres /tmp/server.crt /tmp/server.key
         chmod 644 /tmp/server.crt
         chmod 600 /tmp/server.key
         exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
@@ -375,24 +367,25 @@ services:
       retries: 5
 
   monster-postgres:
-    image: postgres:17-alpine
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
     environment:
       POSTGRES_DB: ${MONSTER_POSTGRES_DB:-monster_tamers_monster}
       POSTGRES_USER: ${MONSTER_POSTGRES_USER:-monster_tamers_monster}
       POSTGRES_PASSWORD_FILE: /run/secrets/monster_db_password
     volumes:
       - monster-postgres-data:/var/lib/postgresql/data
-      - ../infrastructure/runtime/tls/monster-postgres/server.crt:/run/tls/server.crt:ro
-      - ../infrastructure/runtime/tls/monster-postgres/server.key:/run/tls/server.key:ro
-    secrets:
-      - monster_db_password
+      - ../infrastructure/runtime/mounts/monster-postgres/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/monster-postgres/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
     entrypoint:
       - sh
       - -c
       - |
         cp /run/tls/server.crt /tmp/server.crt
         cp /run/tls/server.key /tmp/server.key
-        chown postgres:postgres /tmp/server.crt /tmp/server.key
         chmod 644 /tmp/server.crt
         chmod 600 /tmp/server.key
         exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
@@ -407,24 +400,25 @@ services:
       retries: 5
 
   encounter-postgres:
-    image: postgres:17-alpine
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
     environment:
       POSTGRES_DB: ${ENCOUNTER_POSTGRES_DB:-monster_tamers_encounter}
       POSTGRES_USER: ${ENCOUNTER_POSTGRES_USER:-monster_tamers_encounter}
       POSTGRES_PASSWORD_FILE: /run/secrets/encounter_db_password
     volumes:
       - encounter-postgres-data:/var/lib/postgresql/data
-      - ../infrastructure/runtime/tls/encounter-postgres/server.crt:/run/tls/server.crt:ro
-      - ../infrastructure/runtime/tls/encounter-postgres/server.key:/run/tls/server.key:ro
-    secrets:
-      - encounter_db_password
+      - ../infrastructure/runtime/mounts/encounter-postgres/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/encounter-postgres/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
     entrypoint:
       - sh
       - -c
       - |
         cp /run/tls/server.crt /tmp/server.crt
         cp /run/tls/server.key /tmp/server.key
-        chown postgres:postgres /tmp/server.crt /tmp/server.key
         chmod 644 /tmp/server.crt
         chmod 600 /tmp/server.key
         exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
@@ -447,19 +441,3 @@ volumes:
   player-postgres-data:
   monster-postgres-data:
   encounter-postgres-data:
-
-secrets:
-  tls_password:
-    file: ../infrastructure/runtime/tls/tls-password.txt
-  jwt_secret:
-    file: ../infrastructure/runtime/jwt-secret.txt
-  auth_db_password:
-    file: ../infrastructure/runtime/db-passwords/auth.txt
-  player_db_password:
-    file: ../infrastructure/runtime/db-passwords/player.txt
-  monster_db_password:
-    file: ../infrastructure/runtime/db-passwords/monster.txt
-  encounter_db_password:
-    file: ../infrastructure/runtime/db-passwords/encounter.txt
-  email_encryption_key:
-    file: ../infrastructure/runtime/email-encryption-key.txt
