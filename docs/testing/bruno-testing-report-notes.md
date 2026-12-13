@@ -45,3 +45,12 @@ The runner pins `@usebruno/cli@2.15.1`. On Windows, local CA revocation checking
 ## Report integration
 
 Summarize this evidence in the final report's **Testing** section. Keep operational commands and full Bruno collections in the repository; include only representative test cases, coverage rationale, and observed outcomes in the report.
+
+## Endpoint coverage interpretation (#229)
+
+The public Auth, Player, Monster and Encounter operations have success and negative-path tests.
+Some GET operations have no user-controlled body or query input; their negative cases exercise
+authentication, invalid IDs, or account isolation. Logout is idempotent without a cookie, so
+its existing wrong-method test does not establish invalid-input coverage for the POST operation.
+Internal endpoint coverage is selective, not exhaustive. Runtime OpenAPI snapshots were compared
+for documentation synchronization; final CI execution must still be confirmed independently.

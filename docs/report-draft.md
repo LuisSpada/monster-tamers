@@ -1,6 +1,6 @@
-# Monster Tamers — Final Report Source Material & Draft Staging
+# Monster Tamers â€” Final Report Source Material & Draft Staging
 
-> **Purpose of this file:** This document is a staging/reference file structured around the 13 chapters of the Final Report (GitHub Issue `#122` and sub-issues `#132`, `#137`, `#198`–`#209`). It collects **existing information moved out of the repository READMEs** (and pointers to detailed source files such as `THREAT_MODEL.md`, `api-example.md`, and `performance-report.md`) so the READMEs remain concise, operational, and overlap-free without losing any documentation.
+> **Purpose of this file:** This document is a staging/reference file structured around the 13 chapters of the Final Report (GitHub Issue `#122` and sub-issues `#132`, `#137`, `#198`â€“`#209`). It collects **existing information moved out of the repository READMEs** (and pointers to detailed source files such as `THREAT_MODEL.md`, `api-example.md`, and `performance-report.md`) so the READMEs remain concise, operational, and overlap-free without losing any documentation.
 >
 > **Note for authors:** This is **not** the finished report. Each team member should distill, edit, and write their assigned chapters into the final English PDF delivered in `docs/` while respecting the suggested page lengths. Outdated claims from earlier READMEs (e.g. "Still missing" items that have since been implemented) have been updated to match the current codebase.
 
@@ -8,7 +8,7 @@
 
 ## 1. Group and Members
 
-- **Sub-issue:** `#198` · **Suggested length:** 1 page · **Owner:** Olzhas
+- **Sub-issue:** `#198` Â· **Suggested length:** 1 page Â· **Owner:** Olzhas
 
 ### Group: OMB
 
@@ -24,7 +24,7 @@
 
 ## 2. Monsters Overview
 
-- **Sub-issue:** `#199` · **Suggested length:** 1–2 pages · **Owner:** Benjamin
+- **Sub-issue:** `#199` Â· **Suggested length:** 1â€“2 pages Â· **Owner:** Benjamin
 
 ### Existing repo sources to pull from
 - **Species catalogue (19 species across 4 classes):** [V20261127_2130__monster_species_and_instance.sql](../backend/monster-service/src/main/resources/db/migration/monster/V20261127_2130__monster_species_and_instance.sql)
@@ -36,12 +36,12 @@
 
 ## 3. Architecture
 
-- **Sub-issues:** `#200` (Architecture) & `#132` (Assumptions about client-side logic) · **Suggested length:** 1–3 pages · **Owner:** Olzhas *(+ all members for `#132`)*
+- **Sub-issues:** `#200` (Architecture) & `#132` (Assumptions about client-side logic) Â· **Suggested length:** 1â€“3 pages Â· **Owner:** Olzhas *(+ all members for `#132`)*
 
 ### Existing diagrams & module references
 - Architecture diagram: [docs/architecture/architecture.svg](architecture/architecture.svg)
 - Service ports, Gateway routes, database table, and Maven module inventory: [backend/README.md](../backend/README.md)
-- Detailed data-flow diagrams (aggregated + individual API calls Arrows 1–39): [docs/requirements/security/THREAT_MODEL.md](requirements/security/THREAT_MODEL.md)
+- Detailed data-flow diagrams (aggregated + individual API calls Arrows 1â€“39): [docs/requirements/security/THREAT_MODEL.md](requirements/security/THREAT_MODEL.md)
 - OpenAPI specifications: [docs/openapi/](openapi/) (`gateway.yaml`, `auth.yaml`, `player.yaml`, `monster.yaml`, `encounter.yaml`, `simulator.yaml`)
 
 ### Simulator service separation rationale *(moved from `README.md`)*
@@ -67,9 +67,9 @@ Simulator is a separate service by design. It is a stateless, CPU-bound rules en
 
 ### Assumptions about client-side logic (`#132`) *(moved from `README.md` & `frontend/README.md`)*
 - The frontend supports two API modes configured via `VITE_API_MODE`:
-  - **`http` mode (production / integrated Docker stack):** Every operation calls the real backend through the API Gateway — authentication, player progress, owned monsters, monster species catalogue, monster progression and stat-point spending, teams, encounters, battles (including egg/XP rewards), and battle history.
+  - **`http` mode (production / integrated Docker stack):** Every operation calls the real backend through the API Gateway â€” authentication, player progress, owned monsters, monster species catalogue, monster progression and stat-point spending, teams, encounters, battles (including egg/XP rewards), and battle history.
   - **`mock` mode:** Local mock business logic in `frontend/src/api/mock/` is used **only** for offline development and automated Vitest tests (`npm test`).
-- **Server authority:** Client-side validation (e.g., team-size feedback and disabling the start button for invalid teams) exists strictly for immediate UX feedback. The backend remains the sole authoritative source for team validation, battle simulation, encounter outcomes, XP/level-up/egg rewards, and persisted progress — never trusting client-supplied outcomes.
+- **Server authority:** Client-side validation (e.g., team-size feedback and disabling the start button for invalid teams) exists strictly for immediate UX feedback. The backend remains the sole authoritative source for team validation, battle simulation, encounter outcomes, XP/level-up/egg rewards, and persisted progress â€” never trusting client-supplied outcomes.
 - **Browser state boundaries:** Only the light/dark UI theme preference is stored in `localStorage`. JWT access tokens live solely in JS module memory (`src/api/authSession.ts`), never in `localStorage` or `sessionStorage`.
 
 ### Architecture & Security Smells Audit (Issue `#105`) *(moved completely from `THREAT_MODEL.md`)*
@@ -81,25 +81,25 @@ Simulator is a separate service by design. It is a stateless, CPU-bound rules en
 | Architecture | Multiple services in one container | **Free** | Each microservice (`gateway`, `auth`, `player`, `monster`, `encounter`, `simulator`) and each of the 4 PostgreSQL databases runs in its own container (`backend/compose.yaml`), and the standalone `frontend` runs in its own separate container (`frontend/compose.yaml`) outside the `backend` network. |
 | Architecture | No API gateway | **Free** | `gateway-service` (Spring Cloud Gateway) is the single public backend entry point (`8080:8080`) handling routing, CORS, rate limiting, and audit logging. |
 | Architecture | Wobbly service interaction | **Free** | Explicit connect/read timeouts, transactional outbox with exponential backoff (`shared-outbox`) for async onboarding, per-service Resilience4j circuit breakers + `503` fallback in `gateway-service` (`GatewayCircuitBreakerIntegrationTest`), and `ResilientClientInterceptor` (circuit breaker + safe idempotent retries) on internal `RestClient`s (`ResilientClientInterceptorTest`). |
-| Architecture | ESB misuse | **Free** | `gateway-service` performs only cross-cutting routing, rate limiting, circuit breaking, CORS, and audit logging—no business logic or orchestration. |
+| Architecture | ESB misuse | **Free** | `gateway-service` performs only cross-cutting routing, rate limiting, circuit breaking, CORS, and audit loggingâ€”no business logic or orchestration. |
 | Architecture | Shared persistence | **Free** | Strictly database-per-service: 4 isolated PostgreSQL containers, volumes, Flyway schemas, and per-DB credentials; `gateway-service` and `simulator-service` are stateless. |
 | Architecture | Single-layer teams | **Free** | Cross-functional 3-person team (Group OMB) working vertically across frontend, backend, and infrastructure. |
-| Security | Insufficient Access Control (`→ OAuth 2.0`) | **Free** | Spring Security OAuth2 Resource Server (`JwtSecurityAutoConfiguration`) validates JWTs on all protected routes, enforces `SCOPE_internal` on `/internal/**`, and checks per-account ownership from JWT `sub`. |
-| Security | Publicly Accessible Microservices (`→ API Gateway`) | **Free** | Only `gateway-service` (`8080`) publishes a host port in `backend/compose.yaml`; all internal services and databases stay on the private `backend` Docker network, and the standalone `frontend` (`3000`, `frontend/compose.yaml`) runs outside `backend` and calls `https://localhost:8080/api` directly. |
-| Security | Unnecessary Privileges (`→ Least Privilege`) | **Free** | Non-root containers (`USER app` / `USER 101`), per-service scoped Docker secrets, and no unencrypted backend `.key` files mounted (healthchecks use `curl --cert-type P12`). |
-| Security | Own Crypto Code (`→ Established Tech`) | **Free** | Standard libraries/primitives only: BCrypt, Nimbus HS256 JWT, JDK `SHA-256`/`SecureRandom`, and JDK `AES/GCM/NoPadding`. |
-| Security | Non-Encrypted Data Exposure (`→ Encrypt at Rest`) | **Free** | BCrypt passwords/confirmation codes, SHA-256 refresh tokens, and AES-256-GCM encrypted emails (`EmailEncryptionConverter`, `EmailEncryptionIntegrationTest`). |
-| Security | Hardcoded Secrets (`→ Externalize Secrets`) | **Free** | Per-installation random Docker secrets (`tls-init`) for TLS password, JWT secret, DB passwords, and email encryption key; git-ignored and verified in CI; no `:change-me` fallbacks in `application.yml` or `compose.yaml`. |
-| Security | Non-Secured Service-to-Service Comms (`→ Mutual TLS`) | **Free** | Mandatory mTLS (`server.ssl.client-auth=need`, `extendedKeyUsage=serverAuth,clientAuth`) on all 5 internal services, with Reactor Netty & JVM client keystores; verified by positive + negative mTLS checks in `infrastructure-ci.yml`. |
-| Security | Unauthenticated Traffic (`→ mTLS / OIDC`) | **Free** | Transport-layer mTLS on all internal services plus user JWTs on `/api/**` and `SCOPE_internal` Service JWTs on `/internal/**`. |
-| Security | Multiple User Authentication (`→ Gateway / SSO`) | **Free** | Only `auth-service` authenticates user credentials and issues tokens; resource servers validate stateless JWTs only. |
-| Security | Centralized Authorization (`→ Decentralized AuthZ`) | **Free** | Each resource server independently validates JWTs locally and enforces scopes and resource ownership without calling `auth-service` per request. |
+| Security | Insufficient Access Control (`â†’ OAuth 2.0`) | **Free** | Spring Security OAuth2 Resource Server (`JwtSecurityAutoConfiguration`) validates JWTs on all protected routes, enforces `SCOPE_internal` on `/internal/**`, and checks per-account ownership from JWT `sub`. |
+| Security | Publicly Accessible Microservices (`â†’ API Gateway`) | **Free** | Only `gateway-service` (`8080`) publishes a host port in `backend/compose.yaml`; all internal services and databases stay on the private `backend` Docker network, and the standalone `frontend` (`3000`, `frontend/compose.yaml`) runs outside `backend` and calls `https://localhost:8080/api` directly. |
+| Security | Unnecessary Privileges (`â†’ Least Privilege`) | **Free** | Non-root containers (`USER app` / `USER 101`), per-service scoped Docker secrets, and no unencrypted backend `.key` files mounted (healthchecks use `curl --cert-type P12`). |
+| Security | Own Crypto Code (`â†’ Established Tech`) | **Free** | Standard libraries/primitives only: BCrypt, Nimbus HS256 JWT, JDK `SHA-256`/`SecureRandom`, and JDK `AES/GCM/NoPadding`. |
+| Security | Non-Encrypted Data Exposure (`â†’ Encrypt at Rest`) | **Free** | BCrypt passwords/confirmation codes, SHA-256 refresh tokens, and AES-256-GCM encrypted emails (`EmailEncryptionConverter`, `EmailEncryptionIntegrationTest`). |
+| Security | Hardcoded Secrets (`â†’ Externalize Secrets`) | **Free** | Per-installation random Docker secrets (`tls-init`) for TLS password, JWT secret, DB passwords, and email encryption key; git-ignored and verified in CI; no `:change-me` fallbacks in `application.yml` or `compose.yaml`. |
+| Security | Non-Secured Service-to-Service Comms (`â†’ Mutual TLS`) | **Free** | Mandatory mTLS (`server.ssl.client-auth=need`, `extendedKeyUsage=serverAuth,clientAuth`) on all 5 internal services, with Reactor Netty & JVM client keystores; verified by positive + negative mTLS checks in `infrastructure-ci.yml`. |
+| Security | Unauthenticated Traffic (`â†’ mTLS / OIDC`) | **Free** | Transport-layer mTLS on all internal services plus user JWTs on `/api/**` and `SCOPE_internal` Service JWTs on `/internal/**`. |
+| Security | Multiple User Authentication (`â†’ Gateway / SSO`) | **Free** | Only `auth-service` authenticates user credentials and issues tokens; resource servers validate stateless JWTs only. |
+| Security | Centralized Authorization (`â†’ Decentralized AuthZ`) | **Free** | Each resource server independently validates JWTs locally and enforces scopes and resource ownership without calling `auth-service` per request. |
 
 ---
 
 ## 4. User Stories
 
-- **Sub-issue:** `#201` · **Suggested length:** 1–2 pages · **Owner:** Martin
+- **Sub-issue:** `#201` Â· **Suggested length:** 1â€“2 pages Â· **Owner:** Martin
 
 ### Backlog artifacts in `docs/`
 - Acceptance criteria: [docs/development-verification/Acceptance-Criteria.pdf](development-verification/Acceptance-Criteria.pdf)
@@ -159,7 +159,7 @@ In `http` mode, authentication, monster collection, monster species catalogue, t
 #### Our requirements: 15.12.26 *(Team-added)*
 
 **Monster Collection**
-- **US-30 - View monster classes: Partially implemented.** Class badges, descriptions and class-based information are shown on monster and profile screens, but there is no dedicated class page with the specified progression view.
+- **US-30 - View monster classes: Implemented.** Class details and progression information are accessible from the Collection page (issue #215, PR #219); navigation and content have frontend tests.
 - **US-31 - Level up a monster and choose a stat: Implemented.** Battles grant XP to every team monster (scaled by its Talent), each level gained awards one stat point, and the detail page spends points through `POST /api/monsters/{monsterId}/stat-points`. Levels, XP, points and the upgrade history are persisted by the Monster Service.
 
 **Player Interface**
@@ -187,7 +187,7 @@ In `http` mode, authentication, monster collection, monster species catalogue, t
 
 ## 5. Game Rules
 
-- **Sub-issue:** `#137` · **Suggested length:** 1–2 pages · **Owner:** Benjamin
+- **Sub-issue:** `#137` Â· **Suggested length:** 1â€“2 pages Â· **Owner:** Benjamin
 
 *(Moved verbatim from `README.md`.)*
 
@@ -196,11 +196,11 @@ In `http` mode, authentication, monster collection, monster species catalogue, t
 - **Starter collection:** New accounts automatically receive **3 Level-1 monsters** of distinct non-boss classes: **1 Fighter**, **1 Guardian**, and **1 Shaman or Trickster**. Boss-only species (`Frost Titan`) are excluded from starters and regular egg drops.
 - **Teams:** A battle team contains **1 to 3 unique monsters** owned by the player in chosen slot order. Duplicate IDs or unowned monsters are rejected server-side.
 - **Monster stats:**
-  - **Strength** (`≥ 1`) — scales attack damage and Shaman healing.
-  - **HP** (`≥ 1`) — maximum health in battle.
-  - **Accuracy** (`1–100`) — improves hit chance, disruption chance, and critical-hit chance.
-  - **Agility** (`≥ 1`) — determines turn order, improves dodge/defence, and slightly increases critical-hit chance.
-  - **Talent** (`80–120`, normally distributed around `100`, fixed at creation) — percentage multiplier applied both to the monster's initial species base stats and to earned battle XP.
+  - **Strength** (`â‰¥ 1`) â€” scales attack damage and Shaman healing.
+  - **HP** (`â‰¥ 1`) â€” maximum health in battle.
+  - **Accuracy** (`1â€“100`) â€” improves hit chance, disruption chance, and critical-hit chance.
+  - **Agility** (`â‰¥ 1`) â€” determines turn order, improves dodge/defence, and slightly increases critical-hit chance.
+  - **Talent** (`80â€“120`, normally distributed around `100`, fixed at creation) â€” percentage multiplier applied both to the monster's initial species base stats and to earned battle XP.
 
 ### Monster classes & abilities
 
@@ -208,10 +208,10 @@ Each of the four classes has a distinct tactical role, with anti-stacking guards
 
 | Class | Role | Passive / Targeting | Active Ability & Anti-Stacking Guard |
 |---|---|---|---|
-| **Fighter** | Offense & execution | **+12%** bonus crit chance; **+15%** damage while at `≥ 75%` HP. Prioritizes enemies below `50%` HP before Guardians. | Always takes offensive actions. |
-| **Guardian** | Frontline tank | Takes **15% less** incoming damage (`×0.85`). Draws enemy attacks unless a Fighter spots a `< 50%` HP execute target. | **Shield Wall** (4-round cooldown): reduces incoming damage for all living allies by **25%** (`×0.75`) for **2 rounds**. Will not cast if any ally already has an active shield. |
-| **Shaman** | Support & sustain | Deals **20% less** basic-attack damage (`×0.80`) as a support trade-off; standard targeting (Guardians first, then first living enemy). | **Healing Aura** (2-round cooldown): heals the most wounded eligible ally below **85% HP** for `10 + Strength + 2 × Level` HP. Healed targets enter a **2-round recovery window** preventing consecutive heals. |
-| **Trickster** | Disruption & debuff | Standard targeting when attacking. | **Disruption** (2-round cooldown): targets the highest-threat eligible enemy (`Strength + 2 × Level`) using an Accuracy-vs-Agility roll. On hit, the target **loses its next turn** and is **Blinded (`-20` Accuracy)** for **2 rounds**, then gains **2 full rounds of control immunity**. |
+| **Fighter** | Offense & execution | **+12%** bonus crit chance; **+15%** damage while at `â‰¥ 75%` HP. Prioritizes enemies below `50%` HP before Guardians. | Always takes offensive actions. |
+| **Guardian** | Frontline tank | Takes **15% less** incoming damage (`Ã—0.85`). Draws enemy attacks unless a Fighter spots a `< 50%` HP execute target. | **Shield Wall** (4-round cooldown): reduces incoming damage for all living allies by **25%** (`Ã—0.75`) for **2 rounds**. Will not cast if any ally already has an active shield. |
+| **Shaman** | Support & sustain | Deals **20% less** basic-attack damage (`Ã—0.80`) as a support trade-off; standard targeting (Guardians first, then first living enemy). | **Healing Aura** (2-round cooldown): heals the most wounded eligible ally below **85% HP** for `10 + Strength + 2 Ã— Level` HP. Healed targets enter a **2-round recovery window** preventing consecutive heals. |
+| **Trickster** | Disruption & debuff | Standard targeting when attacking. | **Disruption** (2-round cooldown): targets the highest-threat eligible enemy (`Strength + 2 Ã— Level`) using an Accuracy-vs-Agility roll. On hit, the target **loses its next turn** and is **Blinded (`-20` Accuracy)** for **2 rounds**, then gains **2 full rounds of control immunity**. |
 
 ### Combat resolution
 
@@ -225,27 +225,27 @@ Battles are resolved server-side by the stateless **Simulator Service** and are 
   - `critChance = clamp(5 + max(0, Accuracy - 50) / 5 + Agility / 20 + (+12 if Fighter), 5%, 40%)`
   - Critical hits deal **150% damage** (at least `+1` over a normal hit).
 - **Damage calculation:**
-  - `attack = 2 × Strength + 2 × Level`
+  - `attack = 2 Ã— Strength + 2 Ã— Level`
   - `defence = Level + floor(Agility / 12)`
-  - `baseDamage = max(1, attack - defence + variation)` with deterministic `variation ∈ [-3, +3]`
-  - Modifiers then apply in order: Fighter healthy bonus (`×115%`), Shaman attack trade-off (`×80%`), critical hit (`×150%`), Guardian armor (`×85%`), and Shield Wall (`×75%`), floored at `1`.
-- **Round limit & tiebreaker:** Battles run for at most **10 rounds**. Eliminating all opposing monsters wins immediately. If both sides still have living monsters after Round 10, the side with the higher remaining total HP percentage wins, evaluated with exact integer arithmetic (`playerRemainingHp × enemyMaxHp ≥ enemyRemainingHp × playerMaxHp`; exact ties favor the player).
-- **Boss scaling:** Final boss encounters scale opponent stats by **×230% Strength**, **×200% HP**, **+25 Accuracy** (capped at `95`), and **+10 Agility** on top of class-scaled enemy baselines.
+  - `baseDamage = max(1, attack - defence + variation)` with deterministic `variation âˆˆ [-3, +3]`
+  - Modifiers then apply in order: Fighter healthy bonus (`Ã—115%`), Shaman attack trade-off (`Ã—80%`), critical hit (`Ã—150%`), Guardian armor (`Ã—85%`), and Shield Wall (`Ã—75%`), floored at `1`.
+- **Round limit & tiebreaker:** Battles run for at most **10 rounds**. Eliminating all opposing monsters wins immediately. If both sides still have living monsters after Round 10, the side with the higher remaining total HP percentage wins, evaluated with exact integer arithmetic (`playerRemainingHp Ã— enemyMaxHp â‰¥ enemyRemainingHp Ã— playerMaxHp`; exact ties favor the player).
+- **Boss scaling:** Final boss encounters scale opponent stats by **Ã—230% Strength**, **Ã—200% HP**, **+25 Accuracy** (capped at `95`), and **+10 Agility** on top of class-scaled enemy baselines.
 
 ### Encounters, XP, leveling & egg drops
 
-Encounters unlock sequentially — clearing an encounter permanently marks it `cleared` and unlocks the next one:
+Encounters unlock sequentially â€” clearing an encounter permanently marks it `cleared` and unlocks the next one:
 
 | # | Encounter | Opponents | Base XP (Win / Loss) | Egg Drop (on Victory) |
 |---:|---|---|---:|---|
-| 1 | **Meadow Scouts** | Meadow Pup (Lv 1 Fighter), Field Mouse (Lv 1 Trickster) | 40 / 10 | 20% — Fighter or Trickster |
-| 2 | **Old Quarry** | Rock Cub (Lv 2 Guardian), Quarry Boar (Lv 2 Fighter) | 50 / 13 | 25% — Guardian or Fighter |
-| 3 | **Mossy Ruins** | Ruin Wisp (Lv 3 Shaman), Moss Gecko (Lv 3 Trickster), Stone Newt (Lv 3 Guardian) | 60 / 15 | 30% — Shaman or Trickster |
-| 4 | **Misty Forest** | Fog Wolf (Lv 3 Fighter), Forest Scout (Lv 3 Trickster), Mist Owl (Lv 4 Shaman) | 70 / 18 | 35% — Fighter, Guardian, or Shaman |
-| 5 | **Frostpeak Summit** *(Final Boss)* | Frost Titan (Lv 10 Guardian, Boss-scaled) | 80 / 20 | **25% — exclusive boss-only Frost Titan** |
+| 1 | **Meadow Scouts** | Meadow Pup (Lv 1 Fighter), Field Mouse (Lv 1 Trickster) | 40 / 10 | 20% â€” Fighter or Trickster |
+| 2 | **Old Quarry** | Rock Cub (Lv 2 Guardian), Quarry Boar (Lv 2 Fighter) | 50 / 13 | 25% â€” Guardian or Fighter |
+| 3 | **Mossy Ruins** | Ruin Wisp (Lv 3 Shaman), Moss Gecko (Lv 3 Trickster), Stone Newt (Lv 3 Guardian) | 60 / 15 | 30% â€” Shaman or Trickster |
+| 4 | **Misty Forest** | Fog Wolf (Lv 3 Fighter), Forest Scout (Lv 3 Trickster), Mist Owl (Lv 4 Shaman) | 70 / 18 | 35% â€” Fighter, Guardian, or Shaman |
+| 5 | **Frostpeak Summit** *(Final Boss)* | Frost Titan (Lv 10 Guardian, Boss-scaled) | 80 / 20 | **25% â€” exclusive boss-only Frost Titan** |
 
-- **XP & Talent:** Every participating team monster earns `baseXp = 30 + encounterOrder × 10` on victory (`25%` rounded on defeat), multiplied by its Talent: `round(baseXp × Talent / 100)`.
-- **Leveling & stat points:** Reaching Level `L + 1` requires `L × 100` XP up to the maximum **Level 10** (where XP resets to `0`). Each level gained grants **+1 pending stat point**, which can be permanently spent on:
+- **XP & Talent:** Every participating team monster earns `baseXp = 30 + encounterOrder Ã— 10` on victory (`25%` rounded on defeat), multiplied by its Talent: `round(baseXp Ã— Talent / 100)`.
+- **Leveling & stat points:** Reaching Level `L + 1` requires `L Ã— 100` XP up to the maximum **Level 10** (where XP resets to `0`). Each level gained grants **+1 pending stat point**, which can be permanently spent on:
   - **+3 Strength**, **+4 Agility**, **+4 Accuracy** (capped at `100`), or **+15 HP**.
 - **Egg rewards:** Rolled on victory only. Regular encounters hatch a random non-boss species from the encounter's reward classes; **Frostpeak Summit** exclusively drops the boss-only **Frost Titan** at a 25% chance.
 
@@ -253,18 +253,18 @@ Encounters unlock sequentially — clearing an encounter permanently marks it `c
 
 ## 6. Game Flow
 
-- **Sub-issue:** `#202` · **Suggested length:** 1–2 pages · **Owner:** Benjamin
+- **Sub-issue:** `#202` Â· **Suggested length:** 1â€“2 pages Â· **Owner:** Benjamin
 
 ### Existing repo sources to pull from
-- **Step-by-step public API walkthrough (registration → monsters → team → encounter → battle → history):** [docs/api-example.md](api-example.md)
-- **Complete external + internal API call table (Arrows 1–39):** [docs/requirements/security/THREAT_MODEL.md](requirements/security/THREAT_MODEL.md#detailed-data-flow-review)
+- **Step-by-step public API walkthrough (registration â†’ monsters â†’ team â†’ encounter â†’ battle â†’ history):** [docs/api-example.md](api-example.md)
+- **Complete external + internal API call table (Arrows 1â€“39):** [docs/requirements/security/THREAT_MODEL.md](requirements/security/THREAT_MODEL.md#detailed-data-flow-review)
 - **Executable Bruno collection through Gateway:** [tests/bruno/](../tests/bruno/)
 
 ---
 
 ## 7. Testing
 
-- **Sub-issue:** `#203` · **Suggested length:** 1–2 pages · **Owner:** Olzhas
+- **Sub-issue:** `#203` Â· **Suggested length:** 1â€“2 pages Â· **Owner:** Olzhas
 
 ### Testing status & evidence *(moved from `README.md`, updated to reflect implemented Bruno & Locust suites)*
 - **Unit, component & Testcontainers tests (Maven):**
@@ -272,7 +272,8 @@ Encounters unlock sequentially — clearing an encounter permanently marks it `c
   - PostgreSQL Testcontainers integration tests verify database invariants, pessimistic locking, and concurrent requests across Player (`PlayerConcurrencyIntegrationTest`), Monster (`MonsterIntegrityIntegrationTest`), and Encounter (`EncounterIntegrityIntegrationTest`) Services, alongside deterministic combat balance tests (`BattleBalanceTest`) in Simulator Service.
   - Frontend verification runs ESLint, Vitest (`jsdom` against mock services), and TypeScript/Vite build in `frontend-ci.yml`.
 - **Bruno API tests:**
-  - Collections covering Auth, Player, Monster, and Encounter services (each endpoint tested with valid `2xx` and invalid error inputs) live in [tests/bruno/](../tests/bruno/) with `component.bru` (direct service calls), `gateway.bru` (full backend via Gateway), and Postman v2.1 JSON exports in [tests/bruno/export/](../tests/bruno/export/).
+  - See [Bruno testing evidence](testing/bruno-testing-report-notes.md) for local results, coverage, and remaining verification limitations.
+  - Collections covering Auth, Player, Monster, and Encounter services with successful and relevant negative-path cases live in [tests/bruno/](../tests/bruno/) with `component.bru` (direct service calls), `gateway.bru` (full backend via Gateway), and Postman v2.1 JSON exports in [tests/bruno/export/](../tests/bruno/export/).
 - **End-to-end smoke & infrastructure tests:**
   - [infrastructure/tests/gameplay-smoke.sh](../infrastructure/tests/gameplay-smoke.sh) registers two players, saves a team, verifies cross-player monster rejection, and plays a battle through the HTTPS Gateway; also executed in `infrastructure-ci.yml` alongside TLS, mTLS, PostgreSQL TLS, non-root, and security-header checks.
 - **Performance tests (Locust):**
@@ -281,9 +282,9 @@ Encounters unlock sequentially — clearing an encounter permanently marks it `c
 
 ---
 
-## 8. Security – Data
+## 8. Security â€“ Data
 
-- **Sub-issue:** `#204` · **Suggested length:** 1–2 pages · **Owner:** Martin
+- **Sub-issue:** `#204` Â· **Suggested length:** 1â€“2 pages Â· **Owner:** Martin
 
 ### Data protection notes *(moved from `README.md`, `backend/README.md`, `infrastructure/README.md`, and `THREAT_MODEL.md`, updated)*
 - **Input validation & sanitization:**
@@ -293,20 +294,20 @@ Encounters unlock sequentially — clearing an encounter permanently marks it `c
 - **Sensitive data protected at rest:**
   - `auth-service` (`monster_tamers_auth`): passwords and registration confirmation codes are BCrypt-hashed; refresh tokens are stored as SHA-256 hashes (`auth_refresh_token`); `email` columns in `account` and `registration_attempt` are encrypted at rest with **AES-256-GCM** using domain-separated HMAC-SHA256 synthetic IVs (`EmailEncryptionConverter`, `EmailCryptoService`) keyed by the per-installation `email_encryption_key` Docker secret (verified by `EmailCryptoServiceTest` and `EmailEncryptionIntegrationTest`).
 - **Data in transit:**
-  - Browser ↔ standalone Frontend (`https://localhost:3000`, static SPA) and Browser ↔ Gateway (`https://localhost:8080`, direct HTTPS + CORS + `SameSite=Strict`) over HTTPS/TLS 1.2/1.3; internal service-to-service traffic over mandatory Mutual TLS (`server.ssl.client-auth=need`); all four service-to-PostgreSQL connections enforce `ssl=on` and JDBC `sslmode=verify-full&sslrootcert=/run/tls/ca.crt`.
+  - Browser â†” standalone Frontend (`https://localhost:3000`, static SPA) and Browser â†” Gateway (`https://localhost:8080`, direct HTTPS + CORS + `SameSite=Strict`) over HTTPS/TLS 1.2/1.3; internal service-to-service traffic over mandatory Mutual TLS (`server.ssl.client-auth=need`); all four service-to-PostgreSQL connections enforce `ssl=on` and JDBC `sslmode=verify-full&sslrootcert=/run/tls/ca.crt`.
 - **Credentials & secrets management:**
   - `tls-init` generates per-installation random Docker secrets under `infrastructure/runtime/` (git-ignored, never committed, verified in `infrastructure-ci.yml`): `tls/tls-password.txt`, `jwt-secret.txt` (48-byte random), `email-encryption-key.txt` (32-byte random), and `db-passwords/{auth,player,monster,encounter}.txt`. Hardcoded fallback secrets/passwords have been removed.
   - **Production deployment note *(moved from `infrastructure/README.md`*):** Local CA, certificates, and secret files are for development only. Production deployments must inject certificates and credentials from a platform secret manager (e.g., Kubernetes Secrets with cert-manager, Azure Key Vault, AWS Secrets Manager/ACM, or HashiCorp Vault) and keep certificate-chain and hostname verification enabled.
 
 ---
 
-## 9. Security – Auth. and Authorization
+## 9. Security â€“ Auth. and Authorization
 
-- **Sub-issue:** `#205` · **Suggested length:** 1–2 pages · **Owners:** Benjamin, Martin
+- **Sub-issue:** `#205` Â· **Suggested length:** 1â€“2 pages Â· **Owners:** Benjamin, Martin
 
 ### Authentication, sessions & authorization details *(moved from `README.md`, `backend/README.md`, `frontend/README.md`, and `THREAT_MODEL.md`)*
 - **OAuth2 / JWT architecture:**
-  - Only `auth-service` authenticates user credentials and issues tokens; resource servers (`player`, `monster`, `encounter`, `simulator`) independently validate stateless HS256 JWTs via Spring Security OAuth2 Resource Server (`shared-web` `JwtSecurityAutoConfiguration` / `JwtDecoderFactory`) using the shared per-installation `jwt_secret` Docker secret — decentralized validation without per-request calls to `auth-service`.
+  - Only `auth-service` authenticates user credentials and issues tokens; resource servers (`player`, `monster`, `encounter`, `simulator`) independently validate stateless HS256 JWTs via Spring Security OAuth2 Resource Server (`shared-web` `JwtSecurityAutoConfiguration` / `JwtDecoderFactory`) using the shared per-installation `jwt_secret` Docker secret â€” decentralized validation without per-request calls to `auth-service`.
   - *(Note from old `README.md`)*: Full OAuth2 conformance is not implemented as a separate external authorization server; the system uses `auth-service` as the token issuer with standard JWT bearer authentication and OAuth2 Resource Server validation.
 - **JWT access tokens & rotating refresh cookies:**
   - **Access tokens (`AccessTokenIssuer.java`):** Short-lived HS256 JWTs (`JWT_ACCESS_TOKEN_TTL`, default `15m`) containing claims `sub` (account UUID), `iat`, and `exp`. Returned in login/refresh response bodies and kept **only in frontend module memory** (`frontend/src/api/authSession.ts`, never in `localStorage` or `sessionStorage`).
@@ -322,9 +323,9 @@ Encounters unlock sequentially — clearing an encounter permanently marks it `c
 
 ---
 
-## 10. Security – Analyses
+## 10. Security â€“ Analyses
 
-- **Sub-issue:** `#206` · **Suggested length:** ~1 page · **Owner:** Martin
+- **Sub-issue:** `#206` Â· **Suggested length:** ~1 page Â· **Owner:** Martin
 
 ### Configured automated checks & existing scan evidence *(replaces outdated `README.md` claim)*
 - **Static code analysis (SAST):** SpotBugs `4.9.3.0` + FindSecBugs `1.14.0` (`effort=Max`, `threshold=High`, `failOnError=true`, `onlyAnalyze=com.monstertamers.-`) in [backend/pom.xml](../backend/pom.xml) and [.github/workflows/backend-ci.yml](../.github/workflows/backend-ci.yml).
@@ -344,25 +345,25 @@ Encounters unlock sequentially — clearing an encounter permanently marks it `c
 
 ---
 
-## 11. Security – Threat Model
+## 11. Security â€“ Threat Model
 
-- **Sub-issue:** `#207` · **Suggested length:** 1–2 pages · **Owner:** Martin
+- **Sub-issue:** `#207` Â· **Suggested length:** 1â€“2 pages Â· **Owner:** Martin
 
 ### Existing full source document
 The complete threat model is maintained intact in [docs/requirements/security/THREAT_MODEL.md](requirements/security/THREAT_MODEL.md) and already contains:
 - Verified system assumptions
-- High-level DFD and Detailed API DFD (Arrows 1–39)
-- Trust Boundaries (`TB1`–`TB5`), Assets (`A1`–`A18`), and Attack Surfaces (`S1`–`S20`)
-- STRIDE Walk-the-Diagram matrices and Threat Register (`T1`–`T21`)
+- High-level DFD and Detailed API DFD (Arrows 1â€“39)
+- Trust Boundaries (`TB1`â€“`TB5`), Assets (`A1`â€“`A18`), and Attack Surfaces (`S1`â€“`S20`)
+- STRIDE Walk-the-Diagram matrices and Threat Register (`T1`â€“`T21`)
 - Risk Rating, Closed Gaps (`#144`, `#148`, `#149`, `#182`), and Residual-Risk Decisions (`T12`, `T14`, `T18`)
 
-*(Distill into a concise 1–2 page chapter with one compact architecture/threat diagram and a focused STRIDE summary table for the final PDF.)*
+*(Distill into a concise 1â€“2 page chapter with one compact architecture/threat diagram and a focused STRIDE summary table for the final PDF.)*
 
 ---
 
 ## 12. Use of Generative AI
 
-- **Sub-issue:** `#208` · **Suggested length:** ~1 page (~1/3 page per member) · **Owners:** Olzhas, Benjamin, Martin
+- **Sub-issue:** `#208` Â· **Suggested length:** ~1 page (~1/3 page per member) Â· **Owners:** Olzhas, Benjamin, Martin
 
 ### Existing repo reference
 - AI-agent secret-hygiene threat & control (`TB5`, `S20`, `T14`): [docs/requirements/security/THREAT_MODEL.md](requirements/security/THREAT_MODEL.md#risk-rating--decisions-closed-gaps--remaining-partial-rows)
@@ -373,11 +374,11 @@ The complete threat model is maintained intact in [docs/requirements/security/TH
 
 ## 13. Additional Features
 
-- **Sub-issue:** `#209` · **Suggested length:** As needed · **Owners:** Olzhas, Martin
+- **Sub-issue:** `#209` Â· **Suggested length:** As needed Â· **Owners:** Olzhas, Martin
 
 ### Implemented features beyond mandatory red/yellow stories *(collected from READMEs & `THREAT_MODEL.md`)*
-- **US-29 — Player Profile:** Authenticated profile page backed by `GET /api/players/me` and composed progress `GET /api/players/me/progress`.
-- **US-31 — Monster Leveling & Stat-Point Allocation:** Talent-scaled battle XP, level progression up to Level 10, persistent stat-point spending (`POST /api/monsters/{monsterId}/stat-points`), and upgrade history.
+- **US-29 â€” Player Profile:** Authenticated profile page backed by `GET /api/players/me` and composed progress `GET /api/players/me/progress`.
+- **US-31 â€” Monster Leveling & Stat-Point Allocation:** Talent-scaled battle XP, level progression up to Level 10, persistent stat-point spending (`POST /api/monsters/{monsterId}/stat-points`), and upgrade history.
 - **Deterministic Class-Based Combat Engine (`simulator-service`):** Seeded `SplitMix64` PRNG, four tactical class roles with passives/abilities/anti-stacking guards, exact integer HP% Round-10 tiebreaker, and exclusive boss-only Frost Titan egg drop (`25%` on Frostpeak Summit).
 - **Defense-in-Depth Security & Resilience Hardening:**
   - Mandatory Mutual TLS (`mTLS`) on all internal services + `SCOPE_internal` short-lived service JWTs
