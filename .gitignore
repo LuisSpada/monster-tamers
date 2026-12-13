@@ -98,6 +98,6 @@ vite.config.d.ts
 *.csr
 *.srl
 tls-password.txt
-/performance/accounts.csv
-/performance/results/
-/performance/__pycache__/
+/tests/performance/accounts.csv
+/tests/performance/results/
+/tests/performance/__pycache__/

@@ -283,7 +283,7 @@ services:
     profiles: [performance]
     working_dir: /mnt/locust
     volumes:
-      - ../performance:/mnt/locust
+      - ../tests/performance:/mnt/locust
       - ../infrastructure/runtime/mounts/locust/tls:/run/tls:ro
     depends_on:
       tls-init:

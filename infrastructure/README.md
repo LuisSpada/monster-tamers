@@ -47,7 +47,7 @@ completely independent of the frontend:
 - **Optional profile:**
   - `performance` (`locust`, pinned `locustio/locust:2.37.10@sha256:...`) — runs
     Locust load tests inside the `backend` network (see
-    [performance/README.md](../performance/README.md))
+    [tests/performance/README.md](../tests/performance/README.md))
 - **Component-test override:** `backend/compose.component-tests.yaml` publishes
   internal ports `8081–8084` for isolated Bruno component runs (see
   [tests/bruno/README.md](../tests/bruno/README.md)).

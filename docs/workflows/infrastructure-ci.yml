@@ -1,0 +1,734 @@
+name: Infrastructure CI
+
+on:
+  pull_request:
+    paths:
+      - "compose.yaml"
+      - "backend/**"
+      - "frontend/**"
+      - "infrastructure/**"
+      - "tests/bruno/**"
+      - ".github/workflows/infrastructure-ci.yml"
+  push:
+    branches:
+      - main
+      - release/v1
+    paths:
+      - "compose.yaml"
+      - "backend/**"
+      - "frontend/**"
+      - "infrastructure/**"
+      - "tests/bruno/**"
+      - ".github/workflows/infrastructure-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infrastructure-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Validate HTTPS Compose stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Validate Docker Compose configuration on clean clone
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker compose config --quiet
+
+          if docker compose config --services | grep -qx 'frontend'; then
+            echo "Root compose.yaml must not define the frontend service."
+            exit 1
+          fi
+
+          docker compose \
+            -f backend/compose.yaml \
+            config --quiet
+
+          if docker compose -f backend/compose.yaml config --services | grep -qx 'frontend'; then
+            echo "backend/compose.yaml must not define the frontend service."
+            exit 1
+          fi
+
+          docker compose \
+            -f frontend/compose.yaml \
+            config --quiet
+
+      - name: Build application images
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker compose build
+
+          docker compose \
+            -f frontend/compose.yaml \
+            build
+
+      - name: Bootstrap runtime TLS and secrets via tls-init
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose run --rm tls-init
+
+      - name: Validate generated TLS stores
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          password="$(
+            cat infrastructure/runtime/tls/tls-password.txt
+          )"
+
+          test -n "$password"
+
+          keytool -list \
+            -keystore infrastructure/runtime/tls/truststore.p12 \
+            -storetype PKCS12 \
+            -storepass "$password"
+
+          for service in \
+            frontend \
+            gateway-service \
+            auth-service \
+            player-service \
+            monster-service \
+            encounter-service \
+            simulator-service \
+            postgres \
+            player-postgres \
+            monster-postgres \
+            encounter-postgres
+          do
+            echo "Validating $service"
+
+            keytool -list \
+              -keystore \
+              "infrastructure/runtime/tls/$service/server.p12" \
+              -storetype PKCS12 \
+              -storepass "$password" |
+              grep "$service"
+          done
+
+          if grep -q $'\r' \
+            infrastructure/runtime/tls/tls-password.txt
+          then
+            echo "TLS password contains a carriage return."
+            exit 1
+          fi
+
+          if [ "$(wc -l < infrastructure/runtime/tls/tls-password.txt)" -ne 0 ]
+          then
+            echo "TLS password file contains a newline."
+            exit 1
+          fi
+
+      - name: Verify generated TLS material is ignored
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git check-ignore \
+            infrastructure/runtime/tls/ca.key
+
+          git check-ignore \
+            infrastructure/runtime/tls/truststore.p12
+
+          git check-ignore \
+            infrastructure/runtime/tls/tls-password.txt
+
+          git check-ignore \
+            infrastructure/runtime/tls/gateway-service/server.p12
+
+          git check-ignore \
+            infrastructure/runtime/db-passwords/auth.txt
+
+          git check-ignore \
+            infrastructure/runtime/email-encryption-key.txt
+
+          git check-ignore \
+            infrastructure/runtime/mounts/auth-service/secrets/jwt_secret
+
+          if git ls-files |
+            grep -E 'runtime/tls|runtime/db-passwords|runtime/mounts|\.p12$|\.key$|tls-password'
+          then
+            echo "Generated TLS or DB secret material must not be tracked."
+            exit 1
+          fi
+
+      - name: Set up Trivy
+        uses: aquasecurity/setup-trivy@v0.3.1
+
+      - name: Scan built Docker images for CRITICAL/HIGH vulnerabilities
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          images="$(
+            {
+              docker compose -f backend/compose.yaml config --images | grep '^backend-'
+              docker compose -f frontend/compose.yaml config --images | grep '^frontend-'
+            } | sort -u
+          )"
+
+          test -n "$images"
+
+          for image in $images; do
+            echo "Scanning image: $image"
+            trivy image \
+              --severity CRITICAL,HIGH \
+              --ignore-unfixed \
+              --exit-code 1 \
+              "$image"
+          done
+
+      - name: Verify TLS mounts as non-root container user
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker compose \
+            -f backend/compose.yaml \
+            run \
+            --rm \
+            --no-deps \
+            --entrypoint sh \
+            simulator-service \
+            -c '
+              echo "Container user:"
+              id
+
+              echo "Mounted paths:"
+              ls -ld /run /run/tls /run/secrets
+              ls -l /run/tls/server.p12
+              ls -l /run/tls/truststore.p12
+              ls -l /run/tls/ca.crt
+              ls -l /run/secrets/tls_password
+
+              test -r /run/tls/server.p12
+              test -r /run/tls/truststore.p12
+              test -r /run/tls/ca.crt
+              test -r /run/secrets/tls_password
+
+              echo "All Simulator TLS mounts are readable."
+            '
+
+          docker compose \
+            -f frontend/compose.yaml \
+            run \
+            --rm \
+            --no-deps \
+            --entrypoint sh \
+            frontend \
+            -c '
+              echo "Frontend container user:"
+              id
+              test "$(id -u)" -ne 0
+
+              test -r /run/tls/server.crt
+              test -r /run/tls/server.key
+              test -r /run/tls/ca.crt
+
+              echo "Frontend runs as non-root and all TLS mounts are readable."
+            '
+
+      - name: Start HTTPS stack
+        id: compose-up
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: bash
+        env:
+          # The smoke and Bruno runs exceed the default 120 requests per minute.
+          GATEWAY_RATE_LIMIT_CAPACITY: "2000"
+        run: |
+          LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose \
+            -f compose.yaml \
+            -f backend/compose.component-tests.yaml \
+            up -d --wait --wait-timeout 300
+
+      - name: Show startup state
+        if: always()
+        shell: bash
+        run: |
+          docker compose \
+            -f backend/compose.yaml \
+            ps -a || true
+
+          echo "Simulator logs:"
+
+          docker compose \
+            -f backend/compose.yaml \
+            logs \
+            --no-color \
+            --tail 200 \
+            simulator-service || true
+
+          echo "Simulator container state and mounts:"
+
+          container_id="$(
+            docker compose \
+              -f backend/compose.yaml \
+              ps -aq simulator-service
+          )"
+
+          if [ -n "$container_id" ]; then
+            docker inspect \
+              "$container_id" \
+              --format \
+              'Exit={{.State.ExitCode}} Error={{.State.Error}}' \
+              || true
+
+            docker inspect \
+              "$container_id" \
+              --format '{{json .Mounts}}' \
+              || true
+          fi
+
+      - name: Fail when Compose startup failed
+        if: steps.compose-up.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "Docker Compose failed to start the HTTPS stack."
+          exit 1
+
+      - name: Wait for HTTPS Gateway
+        shell: bash
+        run: |
+          curl \
+            --fail \
+            --show-error \
+            --silent \
+            --retry 30 \
+            --retry-delay 2 \
+            --retry-all-errors \
+            --cacert infrastructure/runtime/tls/ca.crt \
+            https://localhost:8080/actuator/health
+
+      - name: Verify Gateway routes over HTTPS
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for path in \
+            docs/auth/v3/api-docs \
+            docs/players/v3/api-docs \
+            docs/monsters/v3/api-docs \
+            docs/encounters/v3/api-docs
+          do
+            curl \
+              --fail \
+              --show-error \
+              --silent \
+              --cacert infrastructure/runtime/tls/ca.crt \
+              "https://localhost:8080/$path" \
+              > /dev/null
+          done
+
+      - name: Verify gameplay through the Gateway
+        shell: bash
+        timeout-minutes: 5
+        run: ./infrastructure/tests/gameplay-smoke.sh
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Bruno component tests (mTLS)
+        timeout-minutes: 6
+        shell: bash
+        run: bash tests/bruno/run.sh component
+
+      - name: Run Bruno integration tests through the Gateway
+        timeout-minutes: 6
+        shell: bash
+        run: bash tests/bruno/run.sh gateway
+
+      - name: Upload Bruno reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bruno-reports
+          path: tests/bruno/results/*.html
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Start standalone Frontend container
+        shell: bash
+        run: |
+          docker compose \
+            -f frontend/compose.yaml \
+            up -d --wait --wait-timeout 120
+
+      - name: Verify Frontend network isolation from backend
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          frontend_id="$(docker compose -f frontend/compose.yaml ps -q frontend)"
+          test -n "$frontend_id"
+
+          networks="$(
+            docker inspect "$frontend_id" \
+              --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'
+          )"
+          echo "Frontend networks: $networks"
+
+          if echo "$networks" | grep -q 'backend'; then
+            echo "Frontend container must not be attached to the backend Docker network."
+            exit 1
+          fi
+
+          if docker compose -f frontend/compose.yaml exec -T frontend \
+            wget --spider --timeout=3 --no-check-certificate https://gateway-service:8080/actuator/health \
+            > /dev/null 2>&1
+          then
+            echo "Frontend container unexpectedly reached internal gateway-service."
+            exit 1
+          fi
+
+      - name: Verify Frontend HTTPS, security headers, and Gateway CORS
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          headers="$(
+            curl \
+              --fail \
+              --show-error \
+              --silent \
+              --retry 15 \
+              --retry-delay 2 \
+              --retry-all-errors \
+              --cacert infrastructure/runtime/tls/ca.crt \
+              --dump-header - \
+              --output /dev/null \
+              https://localhost:3000/
+          )"
+
+          echo "$headers"
+          echo "$headers" | grep -qi '^content-security-policy:.*script-src'
+          echo "$headers" | grep -qi '^content-security-policy:.*connect-src.*https://localhost:8080'
+          echo "$headers" | grep -qi '^x-content-type-options:[[:space:]]*nosniff'
+          echo "$headers" | grep -qi '^x-frame-options:[[:space:]]*DENY'
+
+          cors_headers="$(
+            curl \
+              --fail \
+              --show-error \
+              --silent \
+              --cacert infrastructure/runtime/tls/ca.crt \
+              --dump-header - \
+              --output /dev/null \
+              -X OPTIONS \
+              -H 'Origin: https://localhost:3000' \
+              -H 'Access-Control-Request-Method: POST' \
+              -H 'Access-Control-Request-Headers: Authorization, Content-Type' \
+              https://localhost:8080/api/auth/refresh
+          )"
+
+          echo "$cors_headers"
+          echo "$cors_headers" | grep -qi '^access-control-allow-origin:[[:space:]]*https://localhost:3000'
+          echo "$cors_headers" | grep -qi '^access-control-allow-credentials:[[:space:]]*true'
+
+      - name: Verify plaintext HTTP is rejected
+        shell: bash
+        run: |
+          if curl \
+            --fail \
+            --silent \
+            --max-time 5 \
+            http://localhost:8080/actuator/health \
+            > /dev/null 2>&1
+          then
+            echo "Gateway unexpectedly accepted plaintext HTTP."
+            exit 1
+          fi
+
+          if curl \
+            --fail \
+            --silent \
+            --max-time 5 \
+            http://localhost:3000/ \
+            > /dev/null 2>&1
+          then
+            echo "Frontend unexpectedly accepted plaintext HTTP."
+            exit 1
+          fi
+
+      - name: Verify untrusted TLS certificates are rejected
+        shell: bash
+        run: |
+          if curl \
+            --fail \
+            --silent \
+            --max-time 5 \
+            https://localhost:8080/actuator/health \
+            > /dev/null 2>&1
+          then
+            echo "Gateway HTTPS unexpectedly succeeded without trusting the local CA."
+            exit 1
+          fi
+
+          if curl \
+            --fail \
+            --silent \
+            --max-time 5 \
+            https://localhost:3000/ \
+            > /dev/null 2>&1
+          then
+            echo "Frontend HTTPS unexpectedly succeeded without trusting the local CA."
+            exit 1
+          fi
+
+      - name: Verify internal services enforce mTLS
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker compose -f backend/compose.yaml exec -T auth-service sh -c '
+            set -euo pipefail
+            tls_pass="$(cat /run/secrets/tls_password)"
+
+            for target in \
+              https://auth-service:8081/actuator/health \
+              https://player-service:8082/actuator/health \
+              https://monster-service:8083/actuator/health \
+              https://encounter-service:8084/actuator/health \
+              https://simulator-service:8085/actuator/health
+            do
+              if curl --fail --silent --max-time 5 \
+                --cacert /run/tls/ca.crt \
+                "$target" > /dev/null 2>&1
+              then
+                echo "mTLS failure: $target accepted a connection without a client certificate."
+                exit 1
+              fi
+
+              curl --fail --show-error --silent --max-time 5 \
+                --cacert /run/tls/ca.crt \
+                --cert-type P12 \
+                --cert "/run/tls/server.p12:$tls_pass" \
+                "$target" > /dev/null
+
+              echo "mTLS verified for $target"
+            done
+          '
+
+      - name: Verify PostgreSQL TLS is enabled
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for pair in \
+            "postgres:monster_tamers_auth" \
+            "player-postgres:monster_tamers_player" \
+            "monster-postgres:monster_tamers_monster" \
+            "encounter-postgres:monster_tamers_encounter"
+          do
+            svc="${pair%%:*}"
+            db="${pair#*:}"
+
+            ssl_status="$(
+              docker compose -f backend/compose.yaml exec -T "$svc" \
+                psql -U "$db" -d "$db" -tAc "SHOW ssl;"
+            )"
+            echo "$svc ssl=$ssl_status"
+            test "$ssl_status" = "on"
+
+            ssl_conns="$(
+              docker compose -f backend/compose.yaml exec -T "$svc" \
+                psql -U "$db" -d "$db" -tAc "SELECT count(*) FROM pg_stat_ssl WHERE ssl = true;"
+            )"
+            echo "$svc active_ssl_connections=$ssl_conns"
+            test "$ssl_conns" -ge 1
+          done
+
+      - name: Verify all containers run in non-root user mode
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for svc in \
+            gateway-service \
+            auth-service \
+            player-service \
+            monster-service \
+            encounter-service \
+            simulator-service
+          do
+            uid="$(docker compose exec -T "$svc" id -u)"
+            user="$(docker compose exec -T "$svc" id -un)"
+            echo "$svc -> uid=$uid ($user)"
+            test "$uid" -ne 0
+          done
+
+          frontend_uid="$(docker compose -f frontend/compose.yaml exec -T frontend id -u)"
+          frontend_user="$(docker compose -f frontend/compose.yaml exec -T frontend id -un)"
+          echo "frontend -> uid=$frontend_uid ($frontend_user)"
+          test "$frontend_uid" -ne 0
+
+          for db in postgres player-postgres monster-postgres encounter-postgres; do
+            proc_info="$(docker compose exec -T "$db" ps -o pid,user,comm | awk '$1 == 1 {print $1, $2, $3}')"
+            db_user="$(echo "$proc_info" | awk '{print $2}')"
+            db_uid="$(docker compose exec -T "$db" id -u "$db_user")"
+            echo "$db PID 1 -> $proc_info (uid=$db_uid)"
+            test "$db_uid" -ne 0
+            test "$db_user" = "postgres"
+          done
+
+      - name: Verify least-privilege TLS and secret mounts
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for svc in \
+            gateway-service \
+            auth-service \
+            player-service \
+            monster-service \
+            encounter-service \
+            simulator-service \
+            postgres \
+            player-postgres \
+            monster-postgres \
+            encounter-postgres
+          do
+            docker compose exec -T "$svc" sh -c 'test ! -e /run/tls/ca.key'
+          done
+          docker compose -f frontend/compose.yaml exec -T frontend sh -c 'test ! -e /run/tls/ca.key'
+
+          test "$(docker compose exec -T gateway-service sh -c 'ls -1 /run/secrets | sort | tr "\n" " "')" = "tls_password "
+          test "$(docker compose exec -T simulator-service sh -c 'ls -1 /run/secrets | sort | tr "\n" " "')" = "jwt_secret tls_password "
+
+          for svc in player-service monster-service encounter-service; do
+            docker compose exec -T "$svc" sh -c 'test ! -e /run/secrets/auth_db_password && test ! -e /run/secrets/email_encryption_key'
+          done
+
+          echo "Least-privilege TLS and secret mount isolation verified."
+
+      - name: Verify container health
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          backend_services=(
+            gateway-service
+            auth-service
+            player-service
+            monster-service
+            encounter-service
+            simulator-service
+            postgres
+            player-postgres
+            monster-postgres
+            encounter-postgres
+          )
+
+          for service in "${backend_services[@]}"; do
+            container_id="$(
+              docker compose \
+                -f backend/compose.yaml \
+                ps -q "$service"
+            )"
+
+            if [ -z "$container_id" ]; then
+              echo "Missing container for $service."
+              exit 1
+            fi
+
+            status="$(
+              docker inspect \
+                --format \
+                '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+                "$container_id"
+            )"
+
+            echo "$service: $status"
+
+            if [ "$status" != "healthy" ]; then
+              echo "$service is not healthy."
+              exit 1
+            fi
+          done
+
+          frontend_id="$(
+            docker compose \
+              -f frontend/compose.yaml \
+              ps -q frontend
+          )"
+
+          if [ -z "$frontend_id" ]; then
+            echo "Missing container for standalone frontend."
+            exit 1
+          fi
+
+          frontend_status="$(
+            docker inspect \
+              --format \
+              '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+              "$frontend_id"
+          )"
+
+          echo "frontend (standalone): $frontend_status"
+
+          if [ "$frontend_status" != "healthy" ]; then
+            echo "frontend is not healthy."
+            exit 1
+          fi
+
+      - name: Show service logs after failure
+        if: failure()
+        shell: bash
+        run: |
+          docker compose \
+            -f backend/compose.yaml \
+            ps -a || true
+
+          docker compose \
+            -f frontend/compose.yaml \
+            ps -a || true
+
+          docker compose \
+            -f backend/compose.yaml \
+            logs \
+            --no-color \
+            --tail 200 || true
+
+          docker compose \
+            -f frontend/compose.yaml \
+            logs \
+            --no-color \
+            --tail 200 || true
+
+      - name: Stop stack
+        if: always()
+        shell: bash
+        run: |
+          docker compose \
+            -f frontend/compose.yaml \
+            down -v \
+            --remove-orphans || true
+
+          docker compose \
+            -f backend/compose.yaml \
+            down -v \
+            --remove-orphans

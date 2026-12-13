@@ -5,7 +5,7 @@ COUNT="${1:-50}"
 API="${API:-https://localhost:8080/api}"
 CA="${CA:-infrastructure/runtime/tls/ca.crt}"
 COMPOSE_FILE="${COMPOSE_FILE:-backend/compose.yaml}"
-OUTPUT="${OUTPUT:-performance/accounts.csv}"
+OUTPUT="${OUTPUT:-tests/performance/accounts.csv}"
 PASSWORD="Load-Test-2026!"
 
 WORK_DIR="$(mktemp -d)"
