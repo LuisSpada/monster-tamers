@@ -8,6 +8,7 @@ on:
       - "frontend/**"
       - "infrastructure/**"
       - "tests/bruno/**"
+      - ".github/ci/compose.m2-cache.yaml"
       - ".github/workflows/infrastructure-ci.yml"
   push:
     branches:
@@ -19,6 +20,7 @@ on:
       - "frontend/**"
       - "infrastructure/**"
       - "tests/bruno/**"
+      - ".github/ci/compose.m2-cache.yaml"
       - ".github/workflows/infrastructure-ci.yml"
   workflow_dispatch:
 
@@ -44,7 +46,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+
+      - name: Restore shared Maven repository cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-v2-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-v2-
+            ${{ runner.os }}-maven-verify-
+            ${{ runner.os }}-maven-security-scan-
 
       - name: Validate Docker Compose configuration on clean clone
         shell: bash
@@ -76,7 +87,25 @@ jobs:
         run: |
           set -euo pipefail
 
-          docker compose build
+          mkdir -p "$HOME/.m2/repository"
+          rm -rf "$HOME/.m2/repository/com/monstertamers"
+          find "$HOME/.m2/repository" \( -name "*.lastUpdated" -o -name "_remote.repositories" \) -delete
+
+          # Seed the shared BuildKit Maven cache once via gateway-service and
+          # build backend-postgres once (avoiding 4x concurrent identical exports).
+          M2_REPO_CACHE="$HOME/.m2/repository" docker compose \
+            -f backend/compose.yaml \
+            -f .github/ci/compose.m2-cache.yaml \
+            build tls-init postgres gateway-service
+
+          docker compose \
+            -f backend/compose.yaml \
+            build \
+              auth-service \
+              player-service \
+              monster-service \
+              encounter-service \
+              simulator-service
 
           docker compose \
             -f frontend/compose.yaml \
@@ -177,10 +206,28 @@ jobs:
       - name: Set up Trivy
         uses: aquasecurity/setup-trivy@v0.3.1
 
+      - name: Compute UTC date for daily Trivy DB cache
+        id: trivy-date
+        shell: bash
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Trivy vulnerability and Java DBs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/trivy/db
+            ~/.cache/trivy/java-db
+          key: ${{ runner.os }}-trivy-image-db-${{ steps.trivy-date.outputs.date }}
+          restore-keys: |
+            ${{ runner.os }}-trivy-image-db-
+
       - name: Scan built Docker images for CRITICAL/HIGH vulnerabilities
         shell: bash
         run: |
           set -euo pipefail
+
+          trivy image --download-db-only --timeout 10m
+          trivy image --download-java-db-only --timeout 15m
 
           images="$(
             {
@@ -194,6 +241,9 @@ jobs:
           for image in $images; do
             echo "Scanning image: $image"
             trivy image \
+              --skip-db-update \
+              --skip-java-db-update \
+              --timeout 10m \
               --severity CRITICAL,HIGH \
               --ignore-unfixed \
               --exit-code 1 \
