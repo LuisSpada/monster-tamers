@@ -6,10 +6,71 @@ TLS_DIR="${RUNTIME_DIR}/tls"
 DB_PASS_DIR="${RUNTIME_DIR}/db-passwords"
 MOUNTS_DIR="${RUNTIME_DIR}/mounts"
 
-# 1. Generate TLS certificates if not already present (idempotent)
+TLS_SERVICES="frontend gateway-service auth-service player-service monster-service encounter-service simulator-service postgres player-postgres monster-postgres encounter-postgres"
+
+# 1. Generate local CA, truststore, and per-service certificates if not already present (idempotent)
 if [ ! -f "${TLS_DIR}/tls-password.txt" ]; then
   password="${TLS_PASSWORD:-$(openssl rand -base64 24 | tr -d '\r\n')}"
-  pwsh infrastructure/tls/generate-local-certificates.ps1 -Password "${password}"
+  if [ "${#password}" -lt 12 ]; then
+    echo "TLS_PASSWORD must be at least 12 characters." >&2
+    exit 1
+  fi
+
+  mkdir -p "${TLS_DIR}"
+  printf '%s' "${password}" > "${TLS_DIR}/tls-password.txt"
+
+  ca_key="${TLS_DIR}/ca.key"
+  ca_crt="${TLS_DIR}/ca.crt"
+  truststore="${TLS_DIR}/truststore.p12"
+
+  openssl genrsa -out "${ca_key}" 4096
+  openssl req -x509 -new -sha256 -days 825 \
+    -key "${ca_key}" \
+    -out "${ca_crt}" \
+    -subj "/CN=Monster Tamers Local Development CA"
+
+  rm -f "${truststore}"
+  keytool -importcert -noprompt \
+    -alias monster-tamers-local-ca \
+    -file "${ca_crt}" \
+    -keystore "${truststore}" \
+    -storetype PKCS12 \
+    -storepass "${password}"
+
+  for svc in ${TLS_SERVICES}; do
+    svc_dir="${TLS_DIR}/${svc}"
+    mkdir -p "${svc_dir}"
+
+    cat > "${svc_dir}/server.ext" <<EOF
+authorityKeyIdentifier=keyid,issuer
+basicConstraints=CA:FALSE
+keyUsage=digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth,clientAuth
+subjectAltName=DNS:${svc},DNS:localhost,IP:127.0.0.1
+EOF
+
+    openssl genrsa -out "${svc_dir}/server.key" 3072
+    openssl req -new \
+      -key "${svc_dir}/server.key" \
+      -out "${svc_dir}/server.csr" \
+      -subj "/CN=${svc}"
+    openssl x509 -req -sha256 -days 397 \
+      -in "${svc_dir}/server.csr" \
+      -CA "${ca_crt}" \
+      -CAkey "${ca_key}" \
+      -CAcreateserial \
+      -out "${svc_dir}/server.crt" \
+      -extfile "${svc_dir}/server.ext"
+    openssl pkcs12 -export \
+      -name "${svc}" \
+      -inkey "${svc_dir}/server.key" \
+      -in "${svc_dir}/server.crt" \
+      -certfile "${ca_crt}" \
+      -out "${svc_dir}/server.p12" \
+      -passout "pass:${password}"
+
+    rm -f "${svc_dir}/server.csr" "${svc_dir}/server.ext"
+  done
 fi
 
 # 2. Ensure container-readable permissions on source TLS files

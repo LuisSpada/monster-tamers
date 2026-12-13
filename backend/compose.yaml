@@ -272,6 +272,7 @@ services:
   tls-init:
     build: ../infrastructure/tls
     restart: "no"
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     volumes:
       - ..:/repo
     environment:
@@ -300,7 +301,8 @@ services:
       - backend
 
   postgres:
-    image: postgres:17.11-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-monster_tamers_auth}
       POSTGRES_USER: ${POSTGRES_USER:-monster_tamers_auth}
@@ -318,7 +320,6 @@ services:
       - |
         cp /run/tls/server.crt /tmp/server.crt
         cp /run/tls/server.key /tmp/server.key
-        chown postgres:postgres /tmp/server.crt /tmp/server.key
         chmod 644 /tmp/server.crt
         chmod 600 /tmp/server.key
         exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
@@ -333,7 +334,8 @@ services:
       retries: 5
 
   player-postgres:
-    image: postgres:17.11-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
     environment:
       POSTGRES_DB: ${PLAYER_POSTGRES_DB:-monster_tamers_player}
       POSTGRES_USER: ${PLAYER_POSTGRES_USER:-monster_tamers_player}
@@ -351,7 +353,6 @@ services:
       - |
         cp /run/tls/server.crt /tmp/server.crt
         cp /run/tls/server.key /tmp/server.key
-        chown postgres:postgres /tmp/server.crt /tmp/server.key
         chmod 644 /tmp/server.crt
         chmod 600 /tmp/server.key
         exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
@@ -366,7 +367,8 @@ services:
       retries: 5
 
   monster-postgres:
-    image: postgres:17.11-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
     environment:
       POSTGRES_DB: ${MONSTER_POSTGRES_DB:-monster_tamers_monster}
       POSTGRES_USER: ${MONSTER_POSTGRES_USER:-monster_tamers_monster}
@@ -384,7 +386,6 @@ services:
       - |
         cp /run/tls/server.crt /tmp/server.crt
         cp /run/tls/server.key /tmp/server.key
-        chown postgres:postgres /tmp/server.crt /tmp/server.key
         chmod 644 /tmp/server.crt
         chmod 600 /tmp/server.key
         exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
@@ -399,7 +400,8 @@ services:
       retries: 5
 
   encounter-postgres:
-    image: postgres:17.11-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
     environment:
       POSTGRES_DB: ${ENCOUNTER_POSTGRES_DB:-monster_tamers_encounter}
       POSTGRES_USER: ${ENCOUNTER_POSTGRES_USER:-monster_tamers_encounter}
@@ -417,7 +419,6 @@ services:
       - |
         cp /run/tls/server.crt /tmp/server.crt
         cp /run/tls/server.key /tmp/server.key
-        chown postgres:postgres /tmp/server.crt /tmp/server.key
         chmod 644 /tmp/server.crt
         chmod 600 /tmp/server.key
         exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key

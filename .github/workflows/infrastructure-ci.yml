@@ -87,7 +87,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          docker compose run --rm tls-init
+          LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose run --rm tls-init
 
       - name: Validate generated TLS stores
         shell: bash
@@ -186,7 +186,7 @@ jobs:
             {
               docker compose -f backend/compose.yaml config --images | grep '^backend-'
               docker compose -f frontend/compose.yaml config --images | grep '^frontend-'
-            }
+            } | sort -u
           )"
 
           test -n "$images"
@@ -259,7 +259,7 @@ jobs:
           # The smoke and Bruno runs exceed the default 120 requests per minute.
           GATEWAY_RATE_LIMIT_CAPACITY: "2000"
         run: |
-          docker compose \
+          LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" docker compose \
             -f compose.yaml \
             -f backend/compose.component-tests.yaml \
             up -d --wait --wait-timeout 300

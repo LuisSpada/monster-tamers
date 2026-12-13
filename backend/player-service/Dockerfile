@@ -38,13 +38,11 @@ RUN find player-service/target \
 
 
 # added deterministic image handle to pin dependencies
-FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 WORKDIR /app
 
-# Patch lagging Alpine 3.24.4 base packages (busybox, openssl, sqlite-libs) until upstream Temurin rebuilds
-RUN apk upgrade --no-cache \
-    && apk add --no-cache curl \
+RUN apk add --no-cache openjdk21-jre-headless curl \
     && addgroup -S app \
     && adduser -S -G app app
 
