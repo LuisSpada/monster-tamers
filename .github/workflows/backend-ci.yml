@@ -21,6 +21,9 @@ concurrency:
   group: backend-ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
+
 jobs:
   verify:
     name: Verify all backend modules
@@ -40,19 +43,62 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
-          cache-dependency-path: backend/**/pom.xml
 
-      - name: Make Maven Wrapper executable
-        run: chmod +x mvnw
+      - name: Cache Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-verify-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-verify-
+            ${{ runner.os }}-maven-security-scan-
+            setup-java-${{ runner.os }}-x64-maven-
+
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p ~/.m2/repository
+          find ~/.m2/repository \( -name "*.lastUpdated" -o -name "_remote.repositories" \) -delete
+          cat <<'EOF' > ~/.m2/settings.xml
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
+      - name: Cache Maven Wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-mvnw-gcs-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Prepare Maven Wrapper with retry
+        run: |
+          chmod +x mvnw
+          for attempt in 1 2 3 4 5; do
+            ./mvnw --version && exit 0
+            echo "Maven Wrapper download failed (attempt $attempt/5), retrying..."
+            sleep $((attempt * 3))
+          done
+          exit 1
 
       - name: Verify all backend modules
-        run: >
-          ./mvnw
-          --batch-mode
-          --no-transfer-progress
-          clean
-          verify
+        run: |
+          ./mvnw \
+            --batch-mode \
+            --no-transfer-progress \
+            -Dmaven.artifact.threads=2 \
+            -Daether.transport.http.retryHandler.count=5 \
+            -Daether.transport.http.retryHandler.interval=3000 \
+            -Daether.transport.http.retryHandler.intervalMax=15000 \
+            -Daether.transport.http.retryHandler.serviceUnavailable=429,500,502,503,504 \
+            clean \
+            verify
 
   service-verify:
     name: Verify ${{ matrix.service }}
@@ -83,35 +129,67 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
-          cache-dependency-path: backend/**/pom.xml
+
+      - name: Cache Maven repository for ${{ matrix.service }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ matrix.service }}-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-${{ matrix.service }}-
+            ${{ runner.os }}-maven-verify-
+            ${{ runner.os }}-maven-security-scan-
+            setup-java-${{ runner.os }}-x64-maven-
+
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p ~/.m2/repository
+          find ~/.m2/repository \( -name "*.lastUpdated" -o -name "_remote.repositories" \) -delete
+          cat <<'EOF' > ~/.m2/settings.xml
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
 
       - name: Cache Maven Wrapper distribution
         uses: actions/cache@v4
         with:
           path: ~/.m2/wrapper
-          key: ${{ runner.os }}-mvnw-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+          key: ${{ runner.os }}-mvnw-gcs-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
 
       - name: Prepare Maven Wrapper with retry
         run: |
           chmod +x mvnw
           for attempt in 1 2 3 4 5; do
-            ./mvnw --version && break
+            ./mvnw --version && exit 0
             echo "Maven Wrapper download failed (attempt $attempt/5), retrying..."
             sleep $((attempt * 3))
           done
+          exit 1
 
       - name: Verify service and required modules
         env:
           SERVICE: ${{ matrix.service }}
-        run: >
-          ./mvnw
-          --batch-mode
-          --no-transfer-progress
-          -pl "$SERVICE"
-          -am
-          clean
-          verify
+        run: |
+          ./mvnw \
+            --batch-mode \
+            --no-transfer-progress \
+            -Dmaven.artifact.threads=2 \
+            -Daether.transport.http.retryHandler.count=5 \
+            -Daether.transport.http.retryHandler.interval=3000 \
+            -Daether.transport.http.retryHandler.intervalMax=15000 \
+            -Daether.transport.http.retryHandler.serviceUnavailable=429,500,502,503,504 \
+            -pl "$SERVICE" \
+            -am \
+            clean \
+            verify
 
   security-scan:
     name: Static & dependency security scan
@@ -135,11 +213,13 @@ jobs:
           key: ${{ runner.os }}-maven-security-scan-${{ hashFiles('backend/**/pom.xml') }}
           restore-keys: |
             ${{ runner.os }}-maven-security-scan-
+            ${{ runner.os }}-maven-verify-
             setup-java-${{ runner.os }}-x64-maven-
 
       - name: Configure Maven Central mirror
         run: |
-          mkdir -p ~/.m2
+          mkdir -p ~/.m2/repository
+          find ~/.m2/repository \( -name "*.lastUpdated" -o -name "_remote.repositories" \) -delete
           cat <<'EOF' > ~/.m2/settings.xml
           <settings>
             <mirrors>
@@ -157,17 +237,18 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.m2/wrapper
-          key: ${{ runner.os }}-mvnw-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+          key: ${{ runner.os }}-mvnw-gcs-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
 
       - name: Prepare Maven Wrapper with retry
         working-directory: backend
         run: |
           chmod +x mvnw
           for attempt in 1 2 3 4 5; do
-            ./mvnw --version && break
+            ./mvnw --version && exit 0
             echo "Maven Wrapper download failed (attempt $attempt/5), retrying..."
             sleep $((attempt * 3))
           done
+          exit 1
 
       - name: Run SpotBugs + FindSecBugs static analysis
         working-directory: backend
