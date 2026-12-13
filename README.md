@@ -38,9 +38,10 @@ dedicated guides below:
 
 ```text
 monster-tamers/
-├── frontend/                 React 19 + TypeScript + Vite frontend
+├── compose.yaml              Root Compose entry point (includes backend/compose.yaml)
+├── frontend/                 React 19 + TypeScript + Vite standalone frontend
 ├── backend/                  Java 21 + Spring Boot 4 microservices & Docker Compose
-├── infrastructure/           TLS generator (tls-init), smoke test, and infra docs
+├── infrastructure/           TLS/secret bootstrap (tls-init), hardened Postgres Dockerfile & smoke test
 ├── tests/bruno/              Bruno component/integration collections & JSON exports
 ├── performance/              Locust load-test scenario & account seeding script
 ├── docs/                     Architecture SVG, OpenAPI YAML, backlog PDFs, security & report docs
@@ -93,8 +94,9 @@ External dependencies are pinned to exact versions in
 [backend/pom.xml](backend/pom.xml) (Spring Boot `4.1.1`, Resilience4j `2.3.0`,
 SpotBugs `4.9.3.0`, FindSecBugs `1.14.0`), [frontend/package.json](frontend/package.json)
 & `frontend/package-lock.json` (React `19.3.0`, TypeScript `5.9.3`, Vite `8.3.4`,
-Vitest `5.0.4`), and SHA-pinned runtime Dockerfiles (`eclipse-temurin:21-jre-alpine`,
-`nginxinc/nginx-unprivileged:alpine-slim`, Locust `2.37.10`).
+Vitest `5.0.4`), and multi-arch SHA-256 pinned Dockerfiles & Compose images
+(`alpine:3.25.0`, `postgres:17.11-alpine`, `node:24.24.0-alpine`,
+`maven:3.9.11-eclipse-temurin-21-alpine`, `locustio/locust:2.37.10`).
 
 Verify local tools:
 
@@ -102,23 +104,35 @@ Verify local tools:
 docker --version && git --version && java --version && node --version && npm --version
 ```
 
-### 1. Clean Clone & Initialize Certificates / Secrets
+### 1. Clean Clone, Build & Run the Backend (`docker compose up`)
+
+From a fresh clone, a single command from the repository root generates all
+local TLS certificates/secrets automatically (via `tls-init`), builds the
+backend images, and starts the full HTTPS microservices stack (first build takes
+several minutes):
 
 ```bash
 git clone <repository-url>
 cd monster-tamers
-docker compose -f backend/compose.yaml run --rm tls-init
+docker compose up --build -d --wait
 ```
 
-`tls-init` runs inside Docker (no host OpenSSL, `keytool`, or PowerShell needed)
-and generates all git-ignored runtime material under `infrastructure/runtime/`
-on first run (skipping existing files):
+*(Root [compose.yaml](compose.yaml) sets `name: backend` and includes only
+`backend/compose.yaml`, keeping the frontend completely decoupled. Running
+`docker compose` from the root or `docker compose -f backend/compose.yaml`
+targets the exact same Compose project.)*
+
+On first startup, `tls-init` runs automatically as non-root (`USER init`, no
+host OpenSSL, `keytool`, or PowerShell required) and generates all git-ignored
+runtime material under `infrastructure/runtime/` (skipping existing files on
+subsequent restarts):
 
 - Local development CA (`tls/ca.crt`, `tls/ca.key`), shared `tls/truststore.p12`,
   `tls/tls-password.txt`, and per-service/DB `server.p12` / `server.crt` certs
 - Random 48-byte JWT signing secret (`jwt-secret.txt`)
 - Random 32-byte AES-256-GCM email encryption key (`email-encryption-key.txt`)
 - Four random per-database passwords (`db-passwords/{auth,player,monster,encounter}.txt`)
+- Per-service least-privilege read-only mount directories (`mounts/<service>/{tls,secrets}/`, never containing `ca.key`)
 
 No `.env` file is required for local runs (optional overrides such as SMTP mail
 are documented in [backend/README.md](backend/README.md#environment-configuration)).
@@ -132,26 +146,18 @@ Level-1 starter monsters via the transactional outbox.
 `infrastructure/runtime/tls/ca.crt` into your OS/browser trust store following
 [infrastructure/tls/README.md](infrastructure/tls/README.md#trusting-the-local-ca-in-browsers-and-os-stores).
 
-### 2. Build & Run the Backend
-
-From the repository root (first build takes several minutes):
+### 2. Verify Container Health & HTTPS Gateway
 
 ```bash
-docker compose -f backend/compose.yaml up --build -d --wait
-```
-
-Verify container health and the HTTPS Gateway:
-
-```bash
-docker compose -f backend/compose.yaml ps
+docker compose ps
 curl -fsSL --cacert infrastructure/runtime/tls/ca.crt https://localhost:8080/actuator/health
 ```
 
 *(On Windows PowerShell, after trusting `ca.crt`, you can also use
 `Invoke-RestMethod https://localhost:8080/actuator/health`.)*
 
-All containers should report `healthy`, and the Gateway health endpoint should
-return `{"status":"UP"}`.
+All 10 runtime containers should report `healthy`, and the Gateway health
+endpoint should return `{"status":"UP"}`.
 
 | Endpoint | Local Address |
 |---|---|
@@ -253,10 +259,10 @@ live in each linked guide.
 
 ```bash
 # Stop backend containers and preserve database volumes
-docker compose -f backend/compose.yaml down
+docker compose down
 
 # Stop backend containers and delete all database volumes (clean slate)
-docker compose -f backend/compose.yaml down -v
+docker compose down -v
 
 # Stop standalone Docker frontend (if running)
 docker compose -f frontend/compose.yaml down
@@ -269,8 +275,8 @@ docker compose -f frontend/compose.yaml down
 ### Reset Database State (Keep Certificates & Secrets)
 
 ```bash
-docker compose -f backend/compose.yaml down -v --remove-orphans
-docker compose -f backend/compose.yaml up -d --wait
+docker compose down -v --remove-orphans
+docker compose up -d --wait
 ```
 
 Flyway recreates all schemas and re-seeds the 19 monster species and 5
@@ -279,28 +285,28 @@ encounters cleanly.
 ### Full Reset (Regenerate Certificates & All Runtime Secrets)
 
 ```bash
-docker compose -f backend/compose.yaml down -v --remove-orphans
-rm -rf infrastructure/runtime/tls infrastructure/runtime/db-passwords \
-  infrastructure/runtime/jwt-secret.txt infrastructure/runtime/email-encryption-key.txt
-docker compose -f backend/compose.yaml run --rm tls-init
-docker compose -f backend/compose.yaml up --build -d --wait
+docker compose down -v --remove-orphans
+docker compose -f frontend/compose.yaml down --remove-orphans
+rm -rf infrastructure/runtime
+docker compose up --build -d --wait
 ```
 
 > **Important:** After regenerating certificates, remove the old
 > `Monster Tamers Local Development CA` from your OS/browser trust store before
 > importing the new `ca.crt` (see
-> [infrastructure/tls/README.md](infrastructure/tls/README.md#regenerating-the-ca-removing-the-old-entry)).
+> [infrastructure/tls/README.md](infrastructure/tls/README.md#regenerating-the-ca-removing-the-old-entry)),
+> and restart the standalone Docker frontend if you use Option B.
 
 ### Common Troubleshooting
 
 | Symptom | Cause & Fix |
 |---|---|
 | Browser shows `SEC_ERROR_BAD_SIGNATURE` or cert mismatch | Certificates were regenerated while the old CA is still trusted. Delete the old CA entry and re-import `infrastructure/runtime/tls/ca.crt` ([TLS guide](infrastructure/tls/README.md#regenerating-the-ca-removing-the-old-entry)). |
-| Services fail to start with missing secret file | Run `docker compose -f backend/compose.yaml run --rm tls-init` before `up`. |
+| Standalone frontend fails health check after regenerating certs | Recreate the standalone frontend container (`docker compose -f frontend/compose.yaml down && docker compose -f frontend/compose.yaml up -d --wait`) so it mounts the newly generated certs. |
 | `429 Too Many Requests` during Locust or repeated test runs | Gateway enforces `120 req/min` per IP by default. Temporarily restart Gateway with `GATEWAY_RATE_LIMIT_ENABLED=false` (remember to re-enable afterward). |
 | Empty monster list immediately after confirming registration | Starter monsters are created asynchronously via the transactional outbox; wait 1–3 seconds and retry `GET /api/monsters`. |
-| Port `3000`, `5173`, or `8080` already in use | Stop conflicting local processes or stale Compose containers (`docker compose -f backend/compose.yaml down --remove-orphans`). |
-| Component-test ports `8081–8084` still exposed | Bring down the override stack and restart with only `-f backend/compose.yaml`. |
+| Port `3000`, `5173`, or `8080` already in use | Stop conflicting local processes or stale Compose containers (`docker compose down --remove-orphans`). |
+| Component-test ports `8081–8084` still exposed | Bring down the override stack and restart with `docker compose up -d --wait`. |
 
 ---
 
@@ -309,9 +315,9 @@ docker compose -f backend/compose.yaml up --build -d --wait
 Never commit local secrets or generated runtime files:
 
 - `backend/.env` and `frontend/.env.local`
-- `infrastructure/runtime/` (`tls/`, `jwt-secret.txt`, `email-encryption-key.txt`, `db-passwords/`)
+- `infrastructure/runtime/` (`tls/`, `mounts/`, `jwt-secret.txt`, `email-encryption-key.txt`, `db-passwords/`)
 - Any `*.key`, `*.p12`, CA private keys, truststores, or SMTP credentials
 
-Each developer and reviewer must generate their own local material via `tls-init`.
-If a secret is ever exposed in logs, chat, or Git history, revoke and regenerate
-it immediately.
+Each developer and reviewer generates their own local material automatically via
+`tls-init` during `docker compose up`. If a secret is ever exposed in logs,
+chat, or Git history, revoke and regenerate it immediately.

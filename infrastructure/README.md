@@ -14,39 +14,54 @@ security scans, and GitHub Actions CI workflows.
 
 ## Docker Compose Topology
 
-`backend/compose.yaml` defines the complete backend stack on one private bridge
-network (`backend`) — completely independent of the frontend:
+Root `compose.yaml` (`name: backend`, `include: [backend/compose.yaml]`) defines
+the complete backend stack on one private bridge network (`backend`) —
+completely independent of the frontend:
 
+- **One-shot bootstrap container (1):**
+  - `tls-init` (`USER init`, pinned `alpine:3.25.0` with `openssl` +
+    `openjdk21-jre-headless`) — runs automatically before all services
+    (`depends_on: service_completed_successfully`), idempotently generates local
+    TLS certificates and runtime secrets, and stages per-service least-privilege
+    read-only mount directories under `infrastructure/runtime/mounts/<service>/{tls,secrets}`
 - **Publicly exposed container (1):**
-  - `gateway-service` (`8080:8080`) — Spring Cloud Gateway (one-way HTTPS at the
-    edge, mTLS client downstream, CORS for standalone frontends)
+  - `gateway-service` (`8080:8080`, `USER app`, pinned `alpine:3.25.0`) — Spring
+    Cloud Gateway (one-way HTTPS at the edge, mTLS client downstream, CORS for
+    standalone frontends)
 - **Private internal microservices (5):** `auth-service`, `player-service`,
-  `monster-service`, `encounter-service`, `simulator-service` (all enforcing
-  `SERVER_SSL_CLIENT_AUTH=need` and `SCOPE_internal` JWTs on `/internal/**`)
-- **Private PostgreSQL 17 databases (4):** `postgres` (`auth-postgres-data`),
+  `monster-service`, `encounter-service`, `simulator-service` (all `USER app` on
+  pinned `alpine:3.25.0`, enforcing `SERVER_SSL_CLIENT_AUTH=need` and
+  `SCOPE_internal` JWTs on `/internal/**`)
+- **Private PostgreSQL 17.11 databases (4):** `postgres` (`auth-postgres-data`),
   `player-postgres` (`player-postgres-data`), `monster-postgres`
   (`monster-postgres-data`), `encounter-postgres` (`encounter-postgres-data`),
-  all started with `ssl=on`
-- **Standalone frontend (outside `backend/compose.yaml`):**
-  - `frontend/compose.yaml` (`3000:8080`) — unprivileged Nginx (`USER 101`)
-    serving static SPA assets over HTTPS/TLS on its own isolated network;
-    the browser calls `https://localhost:8080/api` directly over HTTPS
-- **Optional profiles:**
-  - `setup` (`tls-init`) — generates local TLS material and runtime secrets
-  - `performance` (`locust`) — runs Locust load tests inside the `backend`
-    network (see [performance/README.md](../performance/README.md))
+  sharing the hardened `backend-postgres:17.11-alpine` image
+  (`infrastructure/postgres/Dockerfile`: `su-exec` replacing `gosu`, squashed
+  from pinned `postgres:17.11-alpine`, running as non-root `USER postgres` with
+  `ssl=on`)
+- **Standalone frontend (outside `compose.yaml` / `backend/compose.yaml`):**
+  - `frontend/compose.yaml` (`3000:8080`) — unprivileged Nginx (`USER nginx` on
+    pinned `alpine:3.25.0`) serving static SPA assets over HTTPS/TLS on its own
+    isolated network; the browser calls `https://localhost:8080/api` directly
+    over HTTPS
+- **Optional profile:**
+  - `performance` (`locust`, pinned `locustio/locust:2.37.10@sha256:...`) — runs
+    Locust load tests inside the `backend` network (see
+    [performance/README.md](../performance/README.md))
 - **Component-test override:** `backend/compose.component-tests.yaml` publishes
   internal ports `8081–8084` for isolated Bruno component runs (see
   [tests/bruno/README.md](../tests/bruno/README.md)).
-- **Docker secrets:** Seven read-only files under `infrastructure/runtime/`
-  (`tls_password`, `jwt_secret`, `email_encryption_key`, and four `*_db_password`
-  files) are mounted under `/run/secrets/`.
+- **Least-privilege secret mounts:** Each service mounts **only** its authorized
+  read-only subset under `/run/tls:ro` and `/run/secrets:ro` (`ca.key` is never
+  mounted into any container; `gateway-service` only receives `tls_password`).
 
-Validate the Compose configuration without printing secrets:
+Validate the Compose configuration without printing secrets (works on a clean
+clone before `tls-init` has run):
 
 ```bash
+docker compose config --quiet
 docker compose -f backend/compose.yaml config --quiet
-docker compose -f backend/compose.yaml config --services
+docker compose config --services
 ```
 
 *(Never share the full output of `docker compose config` when using `--env-file`
@@ -143,12 +158,19 @@ done
 
 Expected: `ssl=on` and `active_ssl_connections >= 1` for every database.
 
-### 5. Verify Non-Root Container Users
+### 5. Verify Non-Root Container Users & Least-Privilege Mounts
 
 ```bash
 for svc in gateway-service auth-service player-service monster-service encounter-service simulator-service; do
   echo -n "$svc -> "
-  docker compose -f backend/compose.yaml exec -T "$svc" id
+  docker compose exec -T "$svc" id
+done
+
+for db in postgres player-postgres monster-postgres encounter-postgres; do
+  echo -n "$db -> "
+  docker compose exec -T "$db" id
+  echo -n "$db PID 1 -> "
+  docker compose exec -T "$db" ps -o pid,user,comm | awk '$1 == 1 {print $1, $2, $3}'
 done
 
 # If standalone Docker frontend is running:
@@ -156,7 +178,9 @@ echo -n "frontend -> "
 docker compose -f frontend/compose.yaml exec -T frontend id
 ```
 
-Expected: `uid` is non-zero (`app` on backend services, `101` on standalone `frontend`).
+Expected: `uid` is non-zero across **all** containers (`app` on all 6 backend
+services, `postgres` UID `70` and PID 1 on all 4 databases, `nginx` on
+standalone `frontend`, and `init` UID `1000` on `tls-init`).
 
 ### 6. End-to-End Gameplay Smoke Test
 
@@ -177,25 +201,27 @@ progress.
 
 In addition to backend SpotBugs + FindSecBugs (`cd backend && ./mvnw test-compile spotbugs:check`)
 and frontend `npm audit --audit-level=high`, you can run the same Trivy scans
-used in CI locally (requires [Trivy](https://trivy.dev/) installed):
+used in CI locally (requires [Trivy](https://trivy.dev/) installed), plus Docker
+Scout:
 
 ```bash
 # Filesystem vulnerability & secret scans
 trivy fs --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 backend
 trivy fs --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 frontend
 
-# Container image scans across all 7 built application images (6 backend + standalone frontend)
-for image in \
-  $(docker compose -f backend/compose.yaml config --images | grep '^backend-') \
-  $(docker compose -f frontend/compose.yaml config --images | grep '^frontend-'); do
-  echo "=== Scanning $image ==="
+# Container image scans across all 9 unique built images (6 backend + postgres + tls-init + standalone frontend)
+for image in $( { docker compose config --images | grep '^backend-'; docker compose -f frontend/compose.yaml config --images | grep '^frontend-'; } | sort -u ); do
+  echo "=== Trivy: $image ==="
   trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$image"
+  echo "=== Docker Scout: $image ==="
+  docker scout quickview "$image"
 done
 ```
 
 Expected outcome: exit code `0` with **0 fixable CRITICAL/HIGH** vulnerabilities
-(see recorded results in
-[docs/requirements/security/trivy/trivy-results_final.txt](../docs/requirements/security/trivy/trivy-results_final.txt)).
+(and `0C 0H 0M 0L` + `Default non-root user` across all 9 built images in
+Docker Scout; see recorded Trivy logs in
+[docs/security/trivy/trivy-results_final.txt](../docs/security/trivy/trivy-results_final.txt)).
 
 ---
 
@@ -208,7 +234,7 @@ manually via `workflow_dispatch`:
 |---|---|---|---|
 | [backend-ci.yml](../.github/workflows/backend-ci.yml) | PR & push (`main`, `release/v1`) touching `backend/**` | `verify` (`./mvnw clean verify`), `service-verify` (per-service matrix across all 6 services), `security-scan` (SpotBugs + FindSecBugs `spotbugs:check` + Trivy `fs` `vuln,secret` `CRITICAL,HIGH`) | All Maven/Testcontainers suites pass; 0 SpotBugs/FindSecBugs errors; 0 fixable CRITICAL/HIGH vulns or secrets |
 | [frontend-ci.yml](../.github/workflows/frontend-ci.yml) | PR & push (`main`, `release/v1`) touching `frontend/**` | `verify` (`npm ci`, `npm run lint`, `npm test`, `npm run build`), `security-scan` (`npm audit --audit-level=high` + Trivy `fs` `vuln,secret` `CRITICAL,HIGH`) | Lint, Vitest, and production build pass; 0 high/critical npm or Trivy findings |
-| [infrastructure-ci.yml](../.github/workflows/infrastructure-ci.yml) | PR & push (`main`, `release/v1`) touching `backend/**`, `frontend/**`, `infrastructure/**` | Generates ephemeral TLS/secrets, verifies git-ignore rules and Compose decoupling, builds & Trivy-scans all 7 images (`CRITICAL,HIGH --ignore-unfixed`), checks non-root users, boots backend independently, runs `gameplay-smoke.sh` and Bruno suites, starts standalone `frontend/compose.yaml`, verifies network isolation, HTTPS/CSP/CORS headers, plaintext/untrusted rejection, internal mTLS, PostgreSQL TLS, container health, and tears down both stacks | All security, decoupling, TLS/mTLS/DB-TLS, smoke, Bruno, and health checks pass cleanly |
+| [infrastructure-ci.yml](../.github/workflows/infrastructure-ci.yml) | PR & push (`main`, `release/v1`) touching `compose.yaml`, `backend/**`, `frontend/**`, `infrastructure/**` | Validates clean-clone Compose configs & frontend decoupling, builds all 9 images, bootstraps runtime TLS/secrets via `tls-init`, validates PKCS12 stores & git-ignore rules, Trivy-scans all 9 unique images (`CRITICAL,HIGH --ignore-unfixed`), checks non-root users across all 11 containers (6 backend + 4 Postgres PID 1 + frontend) and least-privilege secret isolation, boots backend via root `compose.yaml`, runs `gameplay-smoke.sh` and Bruno suites, starts standalone `frontend/compose.yaml`, verifies network isolation, HTTPS/CSP/CORS headers, plaintext/untrusted rejection, internal mTLS, PostgreSQL TLS, container health, and tears down both stacks | All security, decoupling, clean-clone bootstrap, TLS/mTLS/DB-TLS, smoke, Bruno, and health checks pass cleanly |
 
 ---
 
@@ -223,11 +249,12 @@ git check-ignore -v \
   infrastructure/runtime/tls/tls-password.txt \
   infrastructure/runtime/jwt-secret.txt \
   infrastructure/runtime/email-encryption-key.txt \
-  infrastructure/runtime/db-passwords/auth.txt
+  infrastructure/runtime/db-passwords/auth.txt \
+  infrastructure/runtime/mounts/auth-service/secrets/jwt_secret
 
 # Both commands below must produce no output:
-git ls-files | grep -E 'runtime/tls|runtime/db-passwords|jwt-secret|email-encryption-key|\.p12$|\.key$|tls-password' || true
-git diff --cached --name-only | grep -E 'runtime/tls|runtime/db-passwords|jwt-secret|email-encryption-key|\.p12$|\.key$|tls-password' || true
+git ls-files | grep -E 'runtime/tls|runtime/db-passwords|runtime/mounts|jwt-secret|email-encryption-key|\.p12$|\.key$|tls-password' || true
+git diff --cached --name-only | grep -E 'runtime/tls|runtime/db-passwords|runtime/mounts|jwt-secret|email-encryption-key|\.p12$|\.key$|tls-password' || true
 ```
 
 ---

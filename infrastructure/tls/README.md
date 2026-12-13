@@ -1,9 +1,10 @@
 # Local TLS & Runtime Secrets
 
-This directory contains the Dockerized setup tool (`Dockerfile`, invoked via the
-`tls-init` Compose service) and underlying PowerShell script
-(`generate-local-certificates.ps1`) used to generate local TLS certificates and
-per-installation runtime secrets for Monster Tamers.
+This directory contains the Dockerized bootstrap tool (`Dockerfile` +
+`init-runtime.sh`, invoked automatically as the `tls-init` Compose service on
+pinned `alpine:3.25.0` as non-root `USER init`) and an optional host-side
+PowerShell fallback (`generate-local-certificates.ps1`) used to generate local
+TLS certificates and per-installation runtime secrets for Monster Tamers.
 
 All generated material is written under:
 
@@ -17,20 +18,25 @@ That directory is ignored by Git and must **never** be committed.
 
 ## Generate Local Certificates & Secrets
 
-### Recommended: Inside Docker (`tls-init`)
+### Automatic (Default): During `docker compose up`
 
-No host OpenSSL, `keytool`, or PowerShell installation is required. From the
-repository root:
+No host OpenSSL, `keytool`, or PowerShell installation is required. Running
+`docker compose up --build -d --wait` from the repository root automatically
+runs `tls-init` first (`depends_on: service_completed_successfully`). You can
+also invoke it standalone at any time:
 
 ```bash
-docker compose -f backend/compose.yaml run --rm tls-init
+docker compose run --rm tls-init
 ```
 
 - On the first run, `tls-init` generates a local development CA, per-service and
   per-database certificates/keystores, a shared `truststore.p12`, a random TLS
   password, and all runtime secret files (`jwt-secret.txt`,
   `email-encryption-key.txt`, and `db-passwords/*.txt`).
-- On subsequent runs, existing files are left untouched.
+- On every run, it idempotently keeps existing files and stages per-service
+  least-privilege read-only mount directories under
+  `infrastructure/runtime/mounts/<service>/{tls,secrets}` (never copying
+  `ca.key`).
 - To set a custom local TLS password instead of a random one, pass
   `TLS_PASSWORD=<password>` (at least 12 printable ASCII characters, no spaces).
 
@@ -81,6 +87,8 @@ infrastructure/runtime/
 │   ├── player.txt
 │   ├── monster.txt
 │   └── encounter.txt
+├── mounts/
+│   └── <service>/{tls,secrets}/
 └── tls/
     ├── ca.crt
     ├── ca.key
