@@ -578,6 +578,12 @@ jobs:
             uid="$(docker compose exec -T "$svc" id -u)"
             user="$(docker compose exec -T "$svc" id -un)"
             echo "$svc -> uid=$uid ($user)"
+            test "$uid" -ne 0
+          done
+
+          frontend_uid="$(docker compose -f frontend/compose.yaml exec -T frontend id -u)"
+          frontend_user="$(docker compose -f frontend/compose.yaml exec -T frontend id -un)"
+          echo "frontend -> uid=$frontend_uid ($frontend_user)"
           test "$frontend_uid" -ne 0
 
           for db in postgres player-postgres monster-postgres encounter-postgres; do
