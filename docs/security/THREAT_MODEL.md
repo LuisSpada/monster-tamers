@@ -14,12 +14,15 @@
 flowchart LR
     User[Player Browser]
 
-    subgraph TB1["Trust Boundary 1: Internet / User Device"]
+    subgraph ZoneClient["Untrusted Client Zone (TB1 edge)"]
         User
     end
 
-    subgraph TB2["Trust Boundary 2: Application Services"]
+    subgraph ZoneFrontend["Standalone Frontend Container (outside backend network)"]
         Frontend[Frontend]
+    end
+
+    subgraph ZoneBackend["Private backend Network (TB3: mTLS + Service JWTs)"]
         Gateway[Gateway Service]
         Auth[Auth Service]
         Player[Player Service]
@@ -28,31 +31,31 @@ flowchart LR
         Simulator[Simulator Service]
     end
 
-    subgraph TB3["Trust Boundary 3: Data Stores"]
+    subgraph ZoneData["Isolated PostgreSQL Containers (TB2: JDBC + TLS verify-full)"]
         AuthDB[(Auth PostgreSQL)]
         PlayerDB[(Player PostgreSQL)]
         MonsterDB[(Monster PostgreSQL)]
         EncounterDB[(Encounter PostgreSQL)]
     end
 
-    User -->|"1 HTTPS"| Frontend
-    Frontend -->|"2 HTTPS + JWT"| Gateway
+    User -->|"1 HTTPS (TB1)"| Frontend
+    Frontend -->|"2 HTTPS + JWT (TB1)"| Gateway
 
-    Gateway -->|"3 HTTPS"| Auth
-    Gateway -->|"4 HTTPS + JWT"| Player
-    Gateway -->|"5 HTTPS + JWT"| Monster
-    Gateway -->|"6 HTTPS + JWT"| Encounter
+    Gateway -->|"3 mTLS"| Auth
+    Gateway -->|"4 mTLS + JWT"| Player
+    Gateway -->|"5 mTLS + JWT"| Monster
+    Gateway -->|"6 mTLS + JWT"| Encounter
 
-    Auth -->|"7 HTTPS"| Player
-    Player -->|"8 HTTPS"| Monster
-    Player -->|"8a HTTPS"| Encounter
-    Encounter -->|"9 HTTPS"| Monster
-    Encounter -->|"10 HTTPS"| Simulator
+    Auth -->|"7 mTLS + Service JWT"| Player
+    Player -->|"8 mTLS + Service JWT"| Monster
+    Player -->|"8a mTLS + Service JWT"| Encounter
+    Encounter -->|"9 mTLS + Service JWT"| Monster
+    Encounter -->|"10 mTLS + Service JWT"| Simulator
 
-    Auth -->|"11 JDBC over TLS"| AuthDB
-    Player -->|"12 JDBC over TLS"| PlayerDB
-    Monster -->|"13 JDBC over TLS"| MonsterDB
-    Encounter -->|"14 JDBC over TLS"| EncounterDB
+    Auth -->|"11 JDBC over TLS (TB2)"| AuthDB
+    Player -->|"12 JDBC over TLS (TB2)"| PlayerDB
+    Monster -->|"13 JDBC over TLS (TB2)"| MonsterDB
+    Encounter -->|"14 JDBC over TLS (TB2)"| EncounterDB
 ```
 
 ## Data Flow Review
@@ -61,15 +64,15 @@ flowchart LR
 |---|---|---|---|---|
 | 1 | User | Frontend | HTTPS | Load UI |
 | 2 | Frontend | Gateway | HTTPS + JWT | API requests |
-| 3 | Gateway | Auth Service | HTTPS/TLS | Login, registration, confirmation |
-| 4 | Gateway | Player Service | HTTPS/TLS + JWT | Player profile |
-| 5 | Gateway | Monster Service | HTTPS/TLS + JWT | Collection, species catalogue, and teams |
-| 6 | Gateway | Encounter Service | HTTPS/TLS + JWT | Encounters and battles |
-| 7 | Auth Service | Player Service | HTTPS/TLS | Create player after registration |
-| 8 | Player Service | Monster Service | HTTPS/TLS | Initialize collection and read the collection summary |
-| 8a | Player Service | Encounter Service | HTTPS/TLS | Read the encounter progress summary |
-| 9 | Encounter Service | Monster Service | HTTPS/TLS | Load battle monsters and grant battle experience |
-| 10 | Encounter Service | Simulator Service | HTTPS/TLS | Execute battle simulation |
+| 3 | Gateway | Auth Service | mTLS (HTTPS) | Login, registration, confirmation, refresh, logout |
+| 4 | Gateway | Player Service | mTLS + JWT | Player profile and progress |
+| 5 | Gateway | Monster Service | mTLS + JWT | Collection, species catalogue, and teams |
+| 6 | Gateway | Encounter Service | mTLS + JWT | Encounters and battles |
+| 7 | Auth Service | Player Service | mTLS + Service JWT | Create player after registration |
+| 8 | Player Service | Monster Service | mTLS + Service JWT | Initialize collection and read the collection summary |
+| 8a | Player Service | Encounter Service | mTLS + Service JWT | Read the encounter progress summary |
+| 9 | Encounter Service | Monster Service | mTLS + Service JWT | Load battle monsters, grant battle experience, and award monster drops |
+| 10 | Encounter Service | Simulator Service | mTLS + Service JWT | Execute battle simulation |
 | 11 | Auth Service | Auth PostgreSQL | JDBC + TLS | Accounts and credentials |
 | 12 | Player Service | Player PostgreSQL | JDBC + TLS | Player profile data |
 | 13 | Monster Service | Monster PostgreSQL | JDBC + TLS | Monsters and teams |
@@ -85,12 +88,15 @@ services; none remain mock-backed in the frontend.
 flowchart LR
     User[Player Browser]
 
-    subgraph TB1["Trust Boundary 1: Internet / User Device"]
+    subgraph ZoneClient["Untrusted Client Zone (TB1 edge)"]
         User
+    end
+
+    subgraph ZoneFrontend["Standalone Frontend Container (outside backend network)"]
         Frontend[Frontend]
     end
 
-    subgraph TB2["Trust Boundary 2: Application Services"]
+    subgraph ZoneBackend["Private backend Network (TB3: mTLS + Service JWTs)"]
         Gateway[Gateway Service]
         Auth[Auth Service]
         Player[Player Service]
@@ -99,7 +105,7 @@ flowchart LR
         Simulator[Simulator Service]
     end
 
-    subgraph TB3["Trust Boundary 3: Data Stores"]
+    subgraph ZoneData["Isolated PostgreSQL Containers (TB2: JDBC + TLS verify-full)"]
         AuthDB[(Auth PostgreSQL)]
         PlayerDB[(Player PostgreSQL)]
         MonsterDB[(Monster PostgreSQL)]
@@ -129,6 +135,9 @@ flowchart LR
     Frontend -->|"10 GET /api/monsters/species + JWT"| Gateway
     Gateway -->|"11 GET /api/monsters/species + JWT"| Monster
 
+    Frontend -->|"10a GET /api/monsters/species/{speciesId} + JWT"| Gateway
+    Gateway -->|"11a GET /api/monsters/species/{speciesId} + JWT"| Monster
+
     Frontend -->|"12 GET /api/monsters/team + JWT"| Gateway
     Gateway -->|"13 GET /api/monsters/team + JWT"| Monster
 
@@ -147,6 +156,9 @@ flowchart LR
     Frontend -->|"22 GET /api/players/me/progress + JWT"| Gateway
     Gateway -->|"23 GET /api/players/me/progress + JWT"| Player
 
+    Frontend -->|"22a GET /api/players/me + JWT"| Gateway
+    Gateway -->|"23a GET /api/players/me + JWT"| Player
+
     Frontend -->|"24 GET /api/monsters/{monsterId} + JWT"| Gateway
     Gateway -->|"25 GET /api/monsters/{monsterId} + JWT"| Monster
 
@@ -159,13 +171,14 @@ flowchart LR
     Frontend -->|"30 GET /api/encounters/battles/{battleId} + JWT"| Gateway
     Gateway -->|"31 GET /api/encounters/battles/{battleId} + JWT"| Encounter
 
-    Auth -->|"32 POST /internal/players over HTTPS"| Player
-    Player -->|"33 PUT /internal/accounts/{accountId}/collection over HTTPS"| Monster
-    Encounter -->|"34 POST /internal/accounts/{accountId}/battle-monsters over HTTPS"| Monster
-    Encounter -->|"35 POST /internal/battles over HTTPS"| Simulator
-    Encounter -->|"34a POST /internal/accounts/{accountId}/monsters/experience over HTTPS"| Monster
-    Player -->|"35a GET /internal/accounts/{accountId}/summary over HTTPS"| Monster
-    Player -->|"35b GET /internal/accounts/{accountId}/progress-summary over HTTPS"| Encounter
+    Auth -->|"32 POST /internal/players over mTLS"| Player
+    Player -->|"33 PUT /internal/accounts/{accountId}/collection over mTLS"| Monster
+    Encounter -->|"34 POST /internal/accounts/{accountId}/battle-monsters over mTLS"| Monster
+    Encounter -->|"35 POST /internal/battles over mTLS"| Simulator
+    Encounter -->|"34a POST /internal/accounts/{accountId}/monsters/experience over mTLS"| Monster
+    Encounter -->|"34b POST /internal/accounts/{accountId}/collection/monsters over mTLS"| Monster
+    Player -->|"35a GET /internal/accounts/{accountId}/summary over mTLS"| Monster
+    Player -->|"35b GET /internal/accounts/{accountId}/progress-summary over mTLS"| Encounter
 
     Auth -->|"36 JDBC over TLS"| AuthDB
     Player -->|"37 JDBC over TLS"| PlayerDB
@@ -180,11 +193,11 @@ flowchart LR
 - Orange dashed arrow: reserved for an operation where the frontend still uses mock or in-memory behavior (currently none).
 - Authentication operations are public.
 - Public game API operations require a JWT.
-- Internal service calls bypass the Gateway and use the private TLS network.
+- Internal service calls bypass the Gateway and use the private `backend` mTLS network (`server.ssl.client-auth=need`) with 60s `SCOPE_internal` Service JWTs.
 
-The authentication endpoints are public. The Monster and Encounter API calls
-carry a JWT. Internal calls do not pass through the Gateway and rely on the
-private service network and configured TLS trust.
+The authentication endpoints are public. The Player, Monster, and Encounter API calls
+carry a JWT. Internal calls do not pass through the Gateway and require both
+mutual TLS client authentication and a short-lived `SCOPE_internal` Service JWT.
 
 ## Detailed Data Flow Review
 
@@ -192,46 +205,51 @@ private service network and configured TLS trust.
 |---|---|---|---|---|---|
 | 1 | User | Frontend | HTTPS | — | Load and use UI |
 | 2 | Frontend | Gateway Service | HTTPS | `POST /api/auth/login` | Submit user login credentials |
-| 3 | Gateway Service | Auth Service | HTTPS/TLS | `POST /api/auth/login` | Authenticate user (with rate limiting), issue JWT and set `HttpOnly` refresh cookie |
+| 3 | Gateway Service | Auth Service | mTLS | `POST /api/auth/login` | Authenticate user (with rate limiting), issue JWT and set `HttpOnly` refresh cookie |
 | 4 | Frontend | Gateway Service | HTTPS | `POST /api/auth/registrations` | Submit new user registration |
-| 5 | Gateway Service | Auth Service | HTTPS/TLS | `POST /api/auth/registrations` | Create pending user account |
+| 5 | Gateway Service | Auth Service | mTLS | `POST /api/auth/registrations` | Create pending user account |
 | 6 | Frontend | Gateway Service | HTTPS | `POST /api/auth/registrations/{registrationId}/confirmation` | Submit registration confirmation |
-| 7 | Gateway Service | Auth Service | HTTPS/TLS | `POST /api/auth/registrations/{registrationId}/confirmation` | Confirm and activate user account |
+| 7 | Gateway Service | Auth Service | mTLS | `POST /api/auth/registrations/{registrationId}/confirmation` | Confirm and activate user account |
 | 7a | Frontend | Gateway Service | HTTPS + HttpOnly cookie | `POST /api/auth/refresh` | Renew expired/missing in-memory JWT on startup or `401` |
-| 7b | Gateway Service | Auth Service | HTTPS/TLS + HttpOnly cookie | `POST /api/auth/refresh` | Validate & rotate refresh token (revoke all on replay) and issue new JWT |
+| 7b | Gateway Service | Auth Service | mTLS + HttpOnly cookie | `POST /api/auth/refresh` | Validate & rotate refresh token (revoke all on replay) and issue new JWT |
 | 7c | Frontend | Gateway Service | HTTPS + HttpOnly cookie | `POST /api/auth/logout` | Terminate persistent user session |
-| 7d | Gateway Service | Auth Service | HTTPS/TLS + HttpOnly cookie | `POST /api/auth/logout` | Revoke refresh token in DB and clear refresh cookie (`204`) |
+| 7d | Gateway Service | Auth Service | mTLS + HttpOnly cookie | `POST /api/auth/logout` | Revoke refresh token in DB and clear refresh cookie (`204`) |
 | 8 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/monsters` | Request player's monster collection |
-| 9 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `GET /api/monsters` | Retrieve player's monster collection |
+| 9 | Gateway Service | Monster Service | mTLS + JWT | `GET /api/monsters` | Retrieve player's monster collection |
 | 10 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/monsters/species` | Request all monster species in the game |
-| 11 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `GET /api/monsters/species` | Retrieve monster species catalogue |
+| 11 | Gateway Service | Monster Service | mTLS + JWT | `GET /api/monsters/species` | Retrieve monster species catalogue |
+| 10a | Frontend | Gateway Service | HTTPS + JWT | `GET /api/monsters/species/{speciesId}` | Request one monster species by ID |
+| 11a | Gateway Service | Monster Service | mTLS + JWT | `GET /api/monsters/species/{speciesId}` | Retrieve single monster species details |
 | 12 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/monsters/team` | Request active monster team |
-| 13 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `GET /api/monsters/team` | Retrieve active monster team |
+| 13 | Gateway Service | Monster Service | mTLS + JWT | `GET /api/monsters/team` | Retrieve active monster team |
 | 14 | Frontend | Gateway Service | HTTPS + JWT | `PUT /api/monsters/team` | Submit updated monster team |
-| 15 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `PUT /api/monsters/team` | Update active monster team |
+| 15 | Gateway Service | Monster Service | mTLS + JWT | `PUT /api/monsters/team` | Update active monster team |
 | 16 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/encounters` | Request available encounters |
-| 17 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `GET /api/encounters` | Retrieve available encounters |
+| 17 | Gateway Service | Encounter Service | mTLS + JWT | `GET /api/encounters` | Retrieve available encounters |
 | 18 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/encounters/{encounterId}` | Request specific encounter details |
-| 19 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `GET /api/encounters/{encounterId}` | Retrieve specific encounter details |
+| 19 | Gateway Service | Encounter Service | mTLS + JWT | `GET /api/encounters/{encounterId}` | Retrieve specific encounter details |
 | 20 | Frontend | Gateway Service | HTTPS + JWT | `POST /api/encounters/{encounterId}/battles` | Request battle execution in encounter |
-| 21 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `POST /api/encounters/{encounterId}/battles` | Initiate and execute encounter battle |
+| 21 | Gateway Service | Encounter Service | mTLS + JWT | `POST /api/encounters/{encounterId}/battles` | Initiate and execute encounter battle |
 | 22 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/players/me/progress` | Request player progress |
-| 23 | Gateway Service | Player Service | HTTPS/TLS + JWT | `GET /api/players/me/progress` | Retrieve player progress |
+| 23 | Gateway Service | Player Service | mTLS + JWT | `GET /api/players/me/progress` | Retrieve player progress |
+| 22a | Frontend | Gateway Service | HTTPS + JWT | `GET /api/players/me` | Request authenticated player profile |
+| 23a | Gateway Service | Player Service | mTLS + JWT | `GET /api/players/me` | Retrieve (or initialize) authenticated player profile |
 | 24 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/monsters/{monsterId}` | Request specific monster details |
-| 25 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `GET /api/monsters/{monsterId}` | Retrieve specific monster details |
+| 25 | Gateway Service | Monster Service | mTLS + JWT | `GET /api/monsters/{monsterId}` | Retrieve specific monster details |
 | 26 | Frontend | Gateway Service | HTTPS + JWT | `POST /api/monsters/{monsterId}/stat-points` | Submit monster stat-point allocation |
-| 27 | Gateway Service | Monster Service | HTTPS/TLS + JWT | `POST /api/monsters/{monsterId}/stat-points` | Allocate monster stat points |
+| 27 | Gateway Service | Monster Service | mTLS + JWT | `POST /api/monsters/{monsterId}/stat-points` | Allocate monster stat points |
 | 28 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/encounters/battles` | Request battle history list |
-| 29 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `GET /api/encounters/battles` | Retrieve battle history list |
+| 29 | Gateway Service | Encounter Service | mTLS + JWT | `GET /api/encounters/battles` | Retrieve battle history list |
 | 30 | Frontend | Gateway Service | HTTPS + JWT | `GET /api/encounters/battles/{battleId}` | Request specific battle details |
-| 31 | Gateway Service | Encounter Service | HTTPS/TLS + JWT | `GET /api/encounters/battles/{battleId}` | Retrieve specific battle details |
-| 32 | Auth Service | Player Service | HTTPS/TLS + Service JWT | `POST /internal/players` | Create player profile after registration |
-| 33 | Player Service | Monster Service | HTTPS/TLS + Service JWT | `PUT /internal/accounts/{accountId}/collection` | Initialize starter monster collection |
-| 34 | Encounter Service | Monster Service | HTTPS/TLS + Service JWT | `POST /internal/accounts/{accountId}/battle-monsters` | Load battle monsters for encounter |
-| 34a | Encounter Service | Monster Service | HTTPS/TLS + Service JWT | `POST /internal/accounts/{accountId}/monsters/experience` | Grant post-battle experience to team monsters |
-| 35 | Encounter Service | Simulator Service | HTTPS/TLS + Service JWT | `POST /internal/battles` | Execute battle simulation |
-| 35a | Player Service | Monster Service | HTTPS/TLS + Service JWT | `GET /internal/accounts/{accountId}/summary` | Collection size, team size and pending stat points for the player progress |
-| 35b | Player Service | Encounter Service | HTTPS/TLS + Service JWT | `GET /internal/accounts/{accountId}/progress-summary` | Cleared encounters, wins/losses and final-boss status for the player progress |
+| 31 | Gateway Service | Encounter Service | mTLS + JWT | `GET /api/encounters/battles/{battleId}` | Retrieve specific battle details |
+| 32 | Auth Service | Player Service | mTLS + Service JWT | `POST /internal/players` | Create player profile after registration |
+| 33 | Player Service | Monster Service | mTLS + Service JWT | `PUT /internal/accounts/{accountId}/collection` | Initialize starter monster collection |
+| 34 | Encounter Service | Monster Service | mTLS + Service JWT | `POST /internal/accounts/{accountId}/battle-monsters` | Load battle monsters for encounter |
+| 34a | Encounter Service | Monster Service | mTLS + Service JWT | `POST /internal/accounts/{accountId}/monsters/experience` | Grant post-battle experience to team monsters |
+| 34b | Encounter Service | Monster Service | mTLS + Service JWT | `POST /internal/accounts/{accountId}/collection/monsters` | Award egg or boss-drop reward monster to player collection |
+| 35 | Encounter Service | Simulator Service | mTLS + Service JWT | `POST /internal/battles` | Execute battle simulation |
+| 35a | Player Service | Monster Service | mTLS + Service JWT | `GET /internal/accounts/{accountId}/summary` | Collection size, team size and pending stat points for the player progress |
+| 35b | Player Service | Encounter Service | mTLS + Service JWT | `GET /internal/accounts/{accountId}/progress-summary` | Cleared encounters, wins/losses and final-boss status for the player progress |
 | 36 | Auth Service | Auth PostgreSQL | JDBC + TLS | — | Read/write accounts, credentials, and SHA-256 hashed refresh tokens |
 | 37 | Player Service | Player PostgreSQL | JDBC + TLS | — | Read/write player profile data |
 | 38 | Monster Service | Monster PostgreSQL | JDBC + TLS | — | Read/write monsters, species catalogue, and teams |
@@ -325,21 +343,21 @@ Legend: `T#` = threat recorded in the register below · `✓` = STRIDE letter ap
 
 | Flow(s) | Endpoint / Channel | S | T | R | I | D | E |
 |---|---|---|---|---|---|---|---|
-| **Arrow 1** | Browser ↔ Frontend (`HTTPS` / Docker HTTP `3000:8080`) | — | T5, T19 | — | T5, T19 | T15 | — |
+| **Arrow 1** | Browser ↔ Frontend (`HTTPS` `3000:8080`) | — | T5, T19 | — | T5, T19 | T15 | — |
 | **Arrows 2–3** | `POST /api/auth/login` | T1 | T5 | T10 | T11 | T15 | — |
 | **Arrows 4–7** | `POST /api/auth/registrations` & `/confirmation` | ✓ | T6 | T10 | T12 | T15 | — |
 | **Arrows 7a–7d** | `POST /api/auth/refresh` & `/logout` (`HttpOnly` cookie) | T3 | T19 | T10 | T11 | T15 | T18 |
-| **Arrows 8–15, 24–27** | Monster APIs (`/api/monsters/**`, `/team`, `/stat-points`) | T2 | T6 | T9 | T11 | T15 | T17, T18 |
+| **Arrows 8–15, 10a–11a, 24–27** | Monster APIs (`/api/monsters/**`, `/team`, `/stat-points`) | T2 | T6 | T9 | T11 | T15 | T17, T18 |
 | **Arrows 16–21, 28–31** | Encounter & Battle APIs (`/api/encounters/**`, `/battles`) | T2 | T6 | T9 | T11 | T15 | T17, T18 |
-| **Arrows 22–23** | Player Progress API (`GET /api/players/me/progress`) | T2 | T5 | T9 | T11 | T15 | T17, T18 |
-| **Arrows 32–35b** | Internal Service APIs (`/internal/**` + Service JWT) | T4 | T4 | ✓ | T11 | T16, T20 | T4 |
+| **Arrows 22–23a** | Player APIs (`GET /api/players/me`, `/me/progress`) | T2 | T5 | T9 | T11 | T15 | T17, T18 |
+| **Arrows 32–35b** | Internal Service APIs (`/internal/**`, mTLS + Service JWT) | T4 | T4 | ✓ | T11 | T16, T20 | T4 |
 | **Arrows 36–39** | Service ↔ PostgreSQL (`JDBC + TLS (verify-full)`) | — | T7, T21 | — | T7, T13 | T15 | — |
 
 #### 3. Trust Boundaries (`TB1`–`TB5`)
 
 | Boundary | Crossing | Primary Threats |
 |---|---|---|
-| **TB1** | Internet / User Device ↔ Frontend & Gateway | T1, T2, T3, T5, T9, T10, T15, T18, T19 |
+| **TB1** | Internet / User Device ↔ Frontend & Gateway | T1, T2, T3, T5, T9, T10, T15, T17, T18, T19 |
 | **TB2** | Application Services ↔ PostgreSQL Databases | T7, T13, T21 |
 | **TB3** | Service-to-Service Internal TLS Network | T4, T16, T20 |
 | **TB4** | GitHub Repo & CI/CD Pipeline ↔ Runtime Containers | T8 |
@@ -350,14 +368,14 @@ Legend: `T#` = threat recorded in the register below · `✓` = STRIDE letter ap
 | # | STRIDE | Where | Threat (Who does what to which asset) | Control | Test | Status |
 |---|---|---|---|---|---|---|
 | T1 | **S** (Spoofing) | Flow 2–3 (`POST /api/auth/login`, S4) | An attacker guesses a player's password or runs credential stuffing across multiple accounts (`A1`, `A2`). | BCrypt password hashing (`SecurityConfig`), generic login failure responses, bounded per-email Bucket4j throttling (`LoginAttemptLimiter`), and per-IP Gateway rate limiting (`GatewayRateLimitFilter`). | `LoginServiceTest`, `LoginAttemptLimiterTest`, `AccountServiceTest`, `GatewayRateLimitFilterIntegrationTest` | **Partial → Covered** |
-| T2 | **S** (Spoofing) | Flow 2, 4–6 (Gateway / Resource Servers, S5) | An attacker forges a JWT access token to impersonate another player (`A3`, `A4`). | HS256 JWT signature & expiration validation (`JwtSecurityAutoConfiguration`, `JwtDecoderFactory`) using a per-installation 48-byte random Docker secret (`jwt_secret`, `infrastructure/runtime/jwt-secret.txt`), with the shared fallback secret removed (`#182`). | `JwtDecoderFactoryTest`, `JwtSecurityAutoConfigurationTest`, `infrastructure-ci.yml` | **Covered** |
-| T3 | **S** (Spoofing) | Flow 7a–7d (`POST /api/auth/refresh`, S18) | An attacker replays a stolen refresh token cookie to mint new access tokens (`A4`, `A17`). | Refresh tokens are `HttpOnly` + `SameSite=Strict`, stored as SHA-256 hashes, rotated on every use, and replay revokes the token family (`RefreshTokenService`). | `RefreshTokenServiceTest`, `RefreshSessionIntegrationTest` | **Covered** |
-| T4 | **S** (Spoofing) | Flow 32–35b (`/internal/**`, S9, S10) | A rogue caller or regular player invokes internal service endpoints (`POST /internal/players`, `/internal/battles`) to bypass game rules (`A5`, `A6`, `A8`). | Internal routes require a service JWT carrying `SCOPE_internal` (`JwtSecurityAutoConfiguration`, `ServiceTokenIssuer`, `ServiceTokenInterceptor`); services are not published on host ports. | `JwtSecurityAutoConfigurationTest`, `ServiceTokenIssuerTest`, `ServiceTokenInterceptorTest` | **Covered** |
-| T5 | **T** (Tampering) | Flow 1–2 (Browser ↔ Frontend ↔ Gateway, TB1, S1, S2) | A network attacker intercepts or modifies credentials, tokens, or API payloads in transit (`A2`, `A4`). | Both Frontend (`nginx-unprivileged`, `3000:8080`, TLS 1.2/1.3) and Gateway (`8080`) enforce HTTPS/TLS using dedicated CA-signed certificates (`generate-local-certificates.ps1`); plaintext HTTP is disabled on both ports. | `infrastructure-ci.yml` (TLS store validation, Frontend & Gateway HTTPS checks, plaintext HTTP rejection, and negative untrusted-certificate rejection) | **Partial → Covered** |
+| T2 | **S** (Spoofing) | Flow 2, 4–6 (Resource Servers via Gateway, S5) | An attacker forges a JWT access token to impersonate another player (`A3`, `A4`). | HS256 JWT signature & expiration validation (`JwtSecurityAutoConfiguration`, `JwtDecoderFactory`) using a per-installation 48-byte random Docker secret (`jwt_secret`, `infrastructure/runtime/jwt-secret.txt`), with the shared fallback secret removed (`#182`). | `JwtDecoderFactoryTest`, `JwtSecurityAutoConfigurationTest`, `infrastructure-ci.yml` | **Covered** |
+| T3 | **S** (Spoofing) | Flow 7a–7d (`POST /api/auth/refresh`, S18) | An attacker replays a stolen refresh token cookie to mint new access tokens (`A4`, `A17`). | Refresh tokens are `HttpOnly` + `Secure` + `SameSite=Strict`, stored as SHA-256 hashes, rotated on every use, and replay revokes the token family (`RefreshTokenService`). | `RefreshTokenServiceTest`, `RefreshSessionIntegrationTest` | **Covered** |
+| T4 | **S** (Spoofing) | Flow 32–35b (`/internal/**`, S9, S10) | A rogue caller or regular player invokes internal service endpoints (`POST /internal/players`, `/internal/battles`) to bypass game rules (`A5`, `A6`, `A8`). | All internal services require mutual TLS client certificates (`server.ssl.client-auth=need`, CA-signed per-service keystores) plus a short-lived 60s HS256 Service JWT carrying `SCOPE_internal` (`JwtSecurityAutoConfiguration`, `ServiceTokenIssuer`, `ServiceTokenInterceptor`); internal services are not published on host ports. | `JwtSecurityAutoConfigurationTest`, `ServiceTokenIssuerTest`, `ServiceTokenInterceptorTest`, `infrastructure-ci.yml` ("Verify internal services enforce mTLS") | **Covered** |
+| T5 | **T** (Tampering) | Flow 1–2 (Browser ↔ Frontend ↔ Gateway, TB1, S1, S2) | A network attacker intercepts or modifies credentials, tokens, or API payloads in transit (`A2`, `A4`). | Both Frontend (unprivileged `USER nginx` on pinned `alpine:3.25.0`, `3000:8080`, TLS 1.2/1.3) and Gateway (`8080`) enforce HTTPS/TLS using dedicated CA-signed certificates (`infrastructure/tls/init-runtime.sh`); plaintext HTTP is disabled on both ports. | `infrastructure-ci.yml` (TLS store validation, Frontend & Gateway HTTPS checks, plaintext HTTP rejection, and negative untrusted-certificate rejection) | **Partial → Covered** |
 | T6 | **T** (Tampering) | Flow 2–7d, 12–15, 20–21, 26–27, 34a–35 (Auth, Monster, Encounter & Simulator APIs, S3, S4, S7–S10) | A player or rogue caller sends malformed JSON, oversized payloads/cookies, negative stat points, invalid monster classes, invalid team compositions, concurrent duplicate requests (double-spending stat points, duplicating starters/profiles, regressing progress), or forged battle/boss-drop outcomes (`A1`, `A5`, `A6`, `A7`, `A8`). | Strict Bean Validation DTOs with length/range/pattern bounds (`RegistrationRequest`, `LoginRequest`, `GrantExperienceRequest`, `BattleRequest`), Base64URL cookie syntax validation (`RefreshTokenCookieHelper`), server-side battle orchestration and `boss_only` species gating, PostgreSQL `CHECK` invariants (`V20261212_1200__*`), `PESSIMISTIC_WRITE` row locks (`ORDER BY id` XP grants, stat-point spending, team replacement), and atomic idempotency/monotonic upserts (`account_collection_init`, `insertIfAbsent`, `markCleared`/`unlockIfLocked`). | `AuthRequestValidationTest`, `RefreshTokenCookieHelperTest`, `TeamRequestValidationTest`, `TeamServiceTest`, `MonsterControllerTest`, `InternalExperienceControllerTest`, `BattleControllerTest`, `BattleOrchestrationServiceTest`, `MonsterIntegrityIntegrationTest`, `EncounterIntegrityIntegrationTest`, `PlayerConcurrencyIntegrationTest` | **Covered** |
 | T7 | **T** (Tampering) | Flow 36–39 (Services ↔ PostgreSQL, TB2, S11) | A compromised container on the Docker network eavesdrops on or alters JDBC traffic between a service and its PostgreSQL database (`A1`, `A10`). | All 4 PostgreSQL containers run with `ssl=on` and dedicated CA-signed certificates; all 4 JDBC URLs enforce `sslmode=verify-full&sslrootcert=/run/tls/ca.crt`; DB passwords use per-DB random Docker secrets (`*_db_password`) with no hardcoded fallbacks. | `infrastructure-ci.yml` ("Validate generated TLS stores", "Verify PostgreSQL TLS is enabled" checking `SHOW ssl;` = `on` and active `pg_stat_ssl` connections, `gameplay-smoke.sh`) | **GAP → Covered** |
 | T8 | **T** (Tampering) | TB4 (GitHub repo, Maven/npm dependencies, Docker images, S14–S17) | A vulnerable third-party dependency or compromised base image introduces exploitable code into production (`A15`, `A18`). | Non-root container execution verified for backend & frontend; automated Trivy container image scanning (`--severity CRITICAL,HIGH --ignore-unfixed --exit-code 1`) plus automated static & dependency analysis in CI (`infrastructure-ci.yml`, `backend-ci.yml`, `frontend-ci.yml`). | `infrastructure-ci.yml` (Trivy image scan + non-root verification), CI static & dependency checks | **GAP → Covered** |
-| T9 | **R** (Repudiation) | Gateway Service (TB1 → TB2, S2) | A player or attacker performs unauthorized or destructive API requests (or probes endpoints) and denies it; no structured evidence exists (`A16`). | `GatewayAuditFilter` + `SecurityAuditLogger` emit one ASCII-safe JSON line per non-health request (`ts`, `event`, `user`, `resource`, `outcome`, `correlationId`, `method`, `status`), propagate `X-Correlation-Id`, redact `sub` on `401`, and never log raw JWTs (`#149`). | `SecurityAuditLoggerTest`, `GatewayAuditFilterIntegrationTest` | **GAP → Covered** |
+| T9 | **R** (Repudiation) | Gateway Service (TB1, S2) | A player or attacker performs unauthorized or destructive API requests (or probes endpoints) and denies it; no structured evidence exists (`A16`). | `GatewayAuditFilter` + `SecurityAuditLogger` emit one ASCII-safe JSON line per non-health request (`ts`, `event`, `user`, `resource`, `outcome`, `correlationId`, `method`, `status`), propagate `X-Correlation-Id`, redact `sub` on `401`, and never log raw JWTs (`#149`). | `SecurityAuditLoggerTest`, `GatewayAuditFilterIntegrationTest` | **GAP → Covered** |
 | T10 | **R** (Repudiation) | Auth Service (`POST /api/auth/login`, `/registrations`, `/refresh`, `/logout`, S3, S4, S18) | Someone registers, logs in, fails repeated logins, or revokes a session and denies it; operators cannot trace authentication events (`A1`, `A16`). | `LoginController`, `RefreshController`, `LogoutController`, and `RegistrationController` emit structured JSON audit events via `SecurityAuditLogger` with `X-Correlation-Id` and never log passwords, JWTs, cookies, or confirmation codes (`#149`). | `SecurityAuditLoggerTest`, `AuthAuditLoggingIntegrationTest` | **GAP → Covered** |
 | T11 | **I** (Information Disclosure) | All Backend Services (S2, S6–S8) | Internal stack traces, SQL errors, or class names leak to clients on malformed or unauthorized requests (`A10`, `A18`). | Centralized `GlobalExceptionHandler` & `SecurityErrorHandler` return sanitized RFC 7807 `ProblemDetail` JSON without stack traces. | `ErrorHandlingAutoConfigurationTest`, `ErrorResponseTest` | **Covered** |
 | T12 | **I** (Information Disclosure) | Auth Service (`POST /api/auth/registrations`, S3, A13) | Registration confirmation codes are written to `auth-service` application logs in dev/CI mode (`gameplay-smoke.sh` reads them from logs), exposing codes to anyone with log access (`A13`). | SMTP mail sender supported for production (`SmtpEmailSender`); log-fallback mode is strictly restricted to local dev and CI smoke tests. | `MailConfigurationTest`, `SmtpEmailSenderTest` | **Partial** (SMTP path tested; log-fallback mode disabled in production via `MAIL_MODE=smtp`) |
