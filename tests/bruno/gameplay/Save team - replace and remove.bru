@@ -1,0 +1,33 @@
+meta {
+  name: Save team - replace and remove
+  type: http
+  seq: 13
+}
+
+put {
+  url: {{monsterUrl}}/api/monsters/team
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "monsterIds": {{modifiedTeamMonsterIds}}
+  }
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("replaces and removes monsters in the saved team", function() {
+    const expected = JSON.parse(bru.getVar("modifiedTeamMonsterIds"));
+    expect(res.getBody().monsterIds).to.deep.equal(expected);
+    expect(res.getBody().monsterIds).to.not.include(bru.getVar("removedTeamMonsterId"));
+  });
+}
