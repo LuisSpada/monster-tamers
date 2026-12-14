@@ -13,3 +13,4 @@
 *.docx binary
 *.pptx binary
 *.xlsx binary
+*.sh text eol=lf
