@@ -1,5 +1,9 @@
 #!/bin/sh
 set -eu
+if [ "$(id -u)" -eq 0 ]; then
+  echo "tls-init must not run as UID 0." >&2
+  exit 1
+fi
 umask 022
 
 RUNTIME_DIR="infrastructure/runtime"

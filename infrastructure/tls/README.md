@@ -2,9 +2,11 @@
 
 This directory contains the Dockerized bootstrap tool (`Dockerfile` +
 `init-runtime.sh`, invoked automatically as the `tls-init` Compose service on
-pinned `alpine:3.25.0` as non-root `USER init`) and an optional host-side
-PowerShell fallback (`generate-local-certificates.ps1`) used to generate local
-TLS certificates and per-installation runtime secrets for Monster Tamers.
+pinned `alpine:3.25.0`). The image defaults to UID 1000 (`USER init`); Compose
+may override this with `LOCAL_UID`/`LOCAL_GID` to match host bind-mount ownership.
+The initializer refuses to proceed when its effective UID is 0. An optional
+host-side PowerShell fallback (`generate-local-certificates.ps1`) generates
+local TLS certificates and per-installation runtime secrets for Monster Tamers.
 
 All generated material is written under:
 
@@ -39,6 +41,24 @@ docker compose run --rm tls-init
   `ca.key`).
 - To set a custom local TLS password instead of a random one, pass
   `TLS_PASSWORD=<password>` (at least 12 printable ASCII characters, no spaces).
+
+### Permissions and Host Access
+
+The initializer makes TLS and secret files readable by the different non-root
+service UIDs; files it stages use mode `0644`, and staged directories use
+`0755`, where the host filesystem supports those modes. This includes staged
+private-key material; `ca.key` is never staged or chmodded to `0644`. Do not
+change staged files to `0600` or `0640` without also arranging compatible
+ownership/group access: services may otherwise fail to read their mounts.
+Compose mounts these directories read-only and scopes them per service, but
+that does not restrict host users. On POSIX hosts, any local user able to
+traverse `infrastructure/runtime/` can read files set to `0644`, including
+secrets and the directly mounted frontend private key, as well as staged
+private-key material. On Windows Docker Desktop, POSIX mode bits do not
+reliably enforce host access; Windows ACLs control it. This local-development
+setup does not guarantee owner-only host permissions across platforms. Protect
+the runtime directory using host account permissions/ACLs, and use a platform
+secret manager for production.
 
 ### Alternative: Manual Host Script (PowerShell)
 
