@@ -272,7 +272,8 @@ services:
   tls-init:
     build: ../infrastructure/tls
     restart: "no"
-    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    user: "0:0"
+
     volumes:
       - ..:/repo
     environment:
