@@ -1,0 +1,28 @@
+meta {
+  name: Login - malicious input
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{authUrl}}/api/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "' OR '1'='1' --",
+    "password": "<script>alert(1)</script>"
+  }
+}
+
+tests {
+  test("responds with 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.equal("common.validation_failed");
+  });
+}

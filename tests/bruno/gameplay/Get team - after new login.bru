@@ -14,6 +14,12 @@ auth:bearer {
   token: {{accessToken}}
 }
 
+script:post-response {
+  const team = res.getBody().monsterIds;
+  bru.setVar("modifiedTeamMonsterIds", JSON.stringify([team[2], team[0]]));
+  bru.setVar("removedTeamMonsterId", team[1]);
+}
+
 tests {
   test("responds with 200", function() {
     expect(res.getStatus()).to.equal(200);

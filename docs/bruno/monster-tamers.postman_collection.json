@@ -1879,6 +1879,43 @@
               }
             }
           ]
+        },
+        {
+          "name": "Login - malicious input",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"' OR '1'='1' --\",\n  \"password\": \"<script>alert(1)</script>\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 400\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test(\"returns a problem detail with an error code\", function() {",
+                  "  pm.expect(pm.response.json().code).to.equal(\"common.validation_failed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2872,6 +2909,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const team = pm.response.json().monsterIds;",
+                  "pm.collectionVariables.set(\"modifiedTeamMonsterIds\", JSON.stringify([team[2], team[0]]));",
+                  "pm.collectionVariables.set(\"removedTeamMonsterId\", team[1]);",
+                  "",
                   "pm.test(\"responds with 200\", function() {",
                   "  pm.expect(pm.response.code).to.equal(200);",
                   "});",
@@ -2949,6 +2990,52 @@
                   "",
                   "pm.test(\"keeps the progress\", function() {",
                   "  pm.expect(pm.response.json()).to.deep.equal(JSON.parse(pm.collectionVariables.get(\"progressAfter\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save team - replace and remove",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{monsterUrl}}/api/monsters/team",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monsterIds\": {{modifiedTeamMonsterIds}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responds with 200\", function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test(\"replaces and removes monsters in the saved team\", function() {",
+                  "  const expected = JSON.parse(pm.collectionVariables.get(\"modifiedTeamMonsterIds\"));",
+                  "  pm.expect(pm.response.json().monsterIds).to.deep.equal(expected);",
+                  "  pm.expect(pm.response.json().monsterIds).to.not.include(pm.collectionVariables.get(\"removedTeamMonsterId\"));",
                   "});"
                 ]
               }
