@@ -1,0 +1,16 @@
+services:
+  auth-service:
+    ports:
+      - "8081:8081"
+
+  player-service:
+    ports:
+      - "8082:8082"
+
+  monster-service:
+    ports:
+      - "8083:8083"
+
+  encounter-service:
+    ports:
+      - "8084:8084"

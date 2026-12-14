@@ -1,0 +1,5 @@
+ALTER TABLE account
+    ALTER COLUMN email TYPE VARCHAR(512);
+
+ALTER TABLE registration_attempt
+    ALTER COLUMN email TYPE VARCHAR(512);

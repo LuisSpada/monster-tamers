@@ -1,0 +1,25 @@
+meta {
+  name: Get team - other account still empty
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters/team
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherAccessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("stores nothing from the rejected save", function() {
+    expect(res.getBody().monsterIds).to.be.empty;
+  });
+}

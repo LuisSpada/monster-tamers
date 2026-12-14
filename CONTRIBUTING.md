@@ -10,8 +10,8 @@ Thank you for contributing to Monster Tamers.
 4. Run the applicable verification commands before opening a pull request.
 5. Open a draft pull request early when feedback is useful.
 
-The applications are not yet initialized, so project-specific build and test
-commands will be documented here as the frontend and backend are added.
+See [README.md](README.md#5-run-the-main-tests--checks) for the project's build, test,
+security-scan, and integration verification commands.
 
 ## Repository conventions
 

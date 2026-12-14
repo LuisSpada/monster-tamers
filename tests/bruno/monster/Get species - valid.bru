@@ -1,0 +1,25 @@
+meta {
+  name: Get species - valid
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters/species/{{speciesId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the requested species", function() {
+    expect(res.getBody().id).to.equal(bru.getVar("speciesId"));
+  });
+}

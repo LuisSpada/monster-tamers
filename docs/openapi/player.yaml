@@ -1,0 +1,138 @@
+openapi: 3.0.3
+info:
+  title: Monster Tamers Player Service
+  version: 1.0.0
+servers:
+- url: https://localhost:8080
+security:
+- bearerAuth: []
+paths:
+  /api/players/me:
+    get:
+      summary: Get the current player profile
+      responses:
+        '200':
+          description: Player profile
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PlayerProfileResponse'
+        '401':
+          description: Authentication required
+  /api/players/me/progress:
+    get:
+      summary: Get the current player's overall progress
+      description: 'Composed by the Player Service from the persisted data of the
+        Monster Service (collection size, team size, pending stat points) and the
+        Encounter Service (cleared encounters, wins and losses, final boss). The values
+        are never supplied by the client.
+
+        '
+      responses:
+        '200':
+          description: Player progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerProgress'
+        '401':
+          description: Authentication required
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PlayerProgressResponse'
+        '502':
+          description: The Monster or Encounter Service returned no usable data (code
+            player.progress_unavailable)
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PlayerProgressResponse'
+  /internal/players:
+    post:
+      tags:
+      - internal-player-controller
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlayerRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+      summary: Initialize a player profile for an account
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    PlayerProgress:
+      type: object
+      properties:
+        playerName:
+          type: string
+        collectionSize:
+          type: integer
+        teamSize:
+          type: integer
+        encountersCleared:
+          type: integer
+        encountersTotal:
+          type: integer
+        pendingPoints:
+          type: integer
+          description: Unspent stat points over the whole collection
+        finalBossDefeated:
+          type: boolean
+        wins:
+          type: integer
+        losses:
+          type: integer
+    CreatePlayerRequest:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+      required:
+      - accountId
+    PlayerProfileResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nickname:
+          type: string
+    PlayerProgressResponse:
+      type: object
+      properties:
+        playerName:
+          type: string
+        collectionSize:
+          type: integer
+          format: int32
+        teamSize:
+          type: integer
+          format: int32
+        encountersCleared:
+          type: integer
+          format: int32
+        encountersTotal:
+          type: integer
+          format: int32
+        pendingPoints:
+          type: integer
+          format: int32
+        finalBossDefeated:
+          type: boolean
+        wins:
+          type: integer
+          format: int32
+        losses:
+          type: integer
+          format: int32

@@ -1,0 +1,21 @@
+meta {
+  name: List encounters - no token
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{encounterUrl}}/api/encounters
+  body: none
+  auth: none
+}
+
+tests {
+  test("responds with 401", function() {
+    expect(res.getStatus()).to.equal(401);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}

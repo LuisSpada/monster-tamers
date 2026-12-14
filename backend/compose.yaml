@@ -1,0 +1,444 @@
+name: backend
+
+services:
+  gateway-service:
+    build:
+      context: .
+      dockerfile: gateway-service/Dockerfile
+    environment:
+      SERVER_PORT: 8080
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_KEY_STORE: /run/tls/server.p12
+      SERVER_SSL_KEY_STORE_TYPE: PKCS12
+      SERVER_SSL_KEY_ALIAS: gateway-service
+      TLS_TRUST_STORE: /run/tls/truststore.p12
+      TLS_TRUST_STORE_TYPE: PKCS12
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_HTTPCLIENT_SSL_KEY_STORE: file:/run/tls/server.p12
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_HTTPCLIENT_SSL_KEY_STORE_TYPE: PKCS12
+
+      AUTH_SERVICE_URL: ${AUTH_SERVICE_URL:-https://auth-service:8081}
+      PLAYER_SERVICE_URL: ${PLAYER_SERVICE_URL:-https://player-service:8082}
+      MONSTER_SERVICE_URL: ${MONSTER_SERVICE_URL:-https://monster-service:8083}
+      ENCOUNTER_SERVICE_URL: ${ENCOUNTER_SERVICE_URL:-https://encounter-service:8084}
+
+      GATEWAY_CORS_ORIGIN_5173: ${GATEWAY_CORS_ORIGIN_5173:-http://localhost:5173}
+      GATEWAY_CORS_ORIGIN_3000: ${GATEWAY_CORS_ORIGIN_3000:-https://localhost:3000}
+
+      GATEWAY_RATE_LIMIT_ENABLED: ${GATEWAY_RATE_LIMIT_ENABLED:-true}
+      GATEWAY_RATE_LIMIT_CAPACITY: ${GATEWAY_RATE_LIMIT_CAPACITY:-120}
+      GATEWAY_RATE_LIMIT_REFILL_DURATION: ${GATEWAY_RATE_LIMIT_REFILL_DURATION:-1m}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../infrastructure/runtime/mounts/gateway-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/gateway-service/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+      auth-service:
+        condition: service_healthy
+      player-service:
+        condition: service_healthy
+      monster-service:
+        condition: service_healthy
+      encounter-service:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --ca-certificate=/run/tls/ca.crt
+        - --no-verbose
+        - --tries=1
+        - --spider
+        - https://127.0.0.1:8080/actuator/health
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    environment:
+      SERVER_PORT: 8081
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CLIENT_AUTH: need
+      SERVER_SSL_KEY_STORE: /run/tls/server.p12
+      SERVER_SSL_KEY_STORE_TYPE: PKCS12
+      SERVER_SSL_KEY_ALIAS: auth-service
+      SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
+      SERVER_SSL_TRUST_STORE_TYPE: PKCS12
+      TLS_TRUST_STORE: /run/tls/truststore.p12
+      TLS_TRUST_STORE_TYPE: PKCS12
+
+      AUTH_DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-monster_tamers_auth}?sslmode=verify-full&sslrootcert=/run/tls/ca.crt
+      AUTH_DATABASE_USERNAME: ${POSTGRES_USER:-monster_tamers_auth}
+
+      PLAYER_BASE_URL: ${PLAYER_BASE_URL:-https://player-service:8082}
+
+      MAIL_MODE: ${MAIL_MODE:-logging}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-true}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-true}
+      MAIL_CONNECTION_TIMEOUT_MS: ${MAIL_CONNECTION_TIMEOUT_MS:-5000}
+      MAIL_READ_TIMEOUT_MS: ${MAIL_READ_TIMEOUT_MS:-5000}
+      MAIL_WRITE_TIMEOUT_MS: ${MAIL_WRITE_TIMEOUT_MS:-5000}
+    volumes:
+      - ../infrastructure/runtime/mounts/auth-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/auth-service/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      player-service:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$$(cat /run/secrets/tls_password)" https://127.0.0.1:8081/actuator/health > /dev/null
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  player-service:
+    build:
+      context: .
+      dockerfile: player-service/Dockerfile
+    environment:
+      SERVER_PORT: 8082
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CLIENT_AUTH: need
+      SERVER_SSL_KEY_STORE: /run/tls/server.p12
+      SERVER_SSL_KEY_STORE_TYPE: PKCS12
+      SERVER_SSL_KEY_ALIAS: player-service
+      SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
+      SERVER_SSL_TRUST_STORE_TYPE: PKCS12
+      TLS_TRUST_STORE: /run/tls/truststore.p12
+      TLS_TRUST_STORE_TYPE: PKCS12
+
+      PLAYER_DATABASE_URL: jdbc:postgresql://player-postgres:5432/${PLAYER_POSTGRES_DB:-monster_tamers_player}?sslmode=verify-full&sslrootcert=/run/tls/ca.crt
+      PLAYER_DATABASE_USERNAME: ${PLAYER_POSTGRES_USER:-monster_tamers_player}
+
+      MONSTER_BASE_URL: ${MONSTER_BASE_URL:-https://monster-service:8083}
+      ENCOUNTER_BASE_URL: ${PLAYER_ENCOUNTER_BASE_URL:-https://encounter-service:8084}
+    volumes:
+      - ../infrastructure/runtime/mounts/player-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/player-service/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+      player-postgres:
+        condition: service_healthy
+      monster-service:
+        condition: service_healthy
+      encounter-service:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$$(cat /run/secrets/tls_password)" https://127.0.0.1:8082/actuator/health > /dev/null
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  monster-service:
+    build:
+      context: .
+      dockerfile: monster-service/Dockerfile
+    environment:
+      SERVER_PORT: 8083
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CLIENT_AUTH: need
+      SERVER_SSL_KEY_STORE: /run/tls/server.p12
+      SERVER_SSL_KEY_STORE_TYPE: PKCS12
+      SERVER_SSL_KEY_ALIAS: monster-service
+      SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
+      SERVER_SSL_TRUST_STORE_TYPE: PKCS12
+
+      MONSTER_DATABASE_URL: jdbc:postgresql://monster-postgres:5432/${MONSTER_POSTGRES_DB:-monster_tamers_monster}?sslmode=verify-full&sslrootcert=/run/tls/ca.crt
+      MONSTER_DATABASE_USERNAME: ${MONSTER_POSTGRES_USER:-monster_tamers_monster}
+    volumes:
+      - ../infrastructure/runtime/mounts/monster-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/monster-service/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+      monster-postgres:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$$(cat /run/secrets/tls_password)" https://127.0.0.1:8083/actuator/health > /dev/null
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  encounter-service:
+    build:
+      context: .
+      dockerfile: encounter-service/Dockerfile
+    environment:
+      SERVER_PORT: 8084
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CLIENT_AUTH: need
+      SERVER_SSL_KEY_STORE: /run/tls/server.p12
+      SERVER_SSL_KEY_STORE_TYPE: PKCS12
+      SERVER_SSL_KEY_ALIAS: encounter-service
+      SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
+      SERVER_SSL_TRUST_STORE_TYPE: PKCS12
+      TLS_TRUST_STORE: /run/tls/truststore.p12
+      TLS_TRUST_STORE_TYPE: PKCS12
+
+      ENCOUNTER_DATABASE_URL: jdbc:postgresql://encounter-postgres:5432/${ENCOUNTER_POSTGRES_DB:-monster_tamers_encounter}?sslmode=verify-full&sslrootcert=/run/tls/ca.crt
+      ENCOUNTER_DATABASE_USERNAME: ${ENCOUNTER_POSTGRES_USER:-monster_tamers_encounter}
+      MONSTER_BASE_URL: ${ENCOUNTER_MONSTER_BASE_URL:-https://monster-service:8083}
+      MONSTER_CONNECT_TIMEOUT: ${ENCOUNTER_MONSTER_CONNECT_TIMEOUT:-2s}
+      MONSTER_READ_TIMEOUT: ${ENCOUNTER_MONSTER_READ_TIMEOUT:-3s}
+
+      SIMULATOR_BASE_URL: ${SIMULATOR_BASE_URL:-https://simulator-service:8085}
+      SIMULATOR_CONNECT_TIMEOUT: ${SIMULATOR_CONNECT_TIMEOUT:-2s}
+      SIMULATOR_READ_TIMEOUT: ${SIMULATOR_READ_TIMEOUT:-5s}
+    volumes:
+      - ../infrastructure/runtime/mounts/encounter-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/encounter-service/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+      encounter-postgres:
+        condition: service_healthy
+      monster-service:
+        condition: service_healthy
+      simulator-service:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$$(cat /run/secrets/tls_password)" https://127.0.0.1:8084/actuator/health > /dev/null
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  simulator-service:
+    build:
+      context: .
+      dockerfile: simulator-service/Dockerfile
+    environment:
+      SERVER_PORT: 8085
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CLIENT_AUTH: need
+      SERVER_SSL_KEY_STORE: /run/tls/server.p12
+      SERVER_SSL_KEY_STORE_TYPE: PKCS12
+      SERVER_SSL_KEY_ALIAS: simulator-service
+      SERVER_SSL_TRUST_STORE: /run/tls/truststore.p12
+      SERVER_SSL_TRUST_STORE_TYPE: PKCS12
+    volumes:
+      - ../infrastructure/runtime/mounts/simulator-service/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/simulator-service/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS --cacert /run/tls/ca.crt --cert-type P12 --cert "/run/tls/server.p12:$$(cat /run/secrets/tls_password)" https://127.0.0.1:8085/actuator/health > /dev/null
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  tls-init:
+    build: ../infrastructure/tls
+    restart: "no"
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+
+    volumes:
+      - ..:/repo
+    environment:
+      TLS_PASSWORD: ${TLS_PASSWORD:-}
+
+  locust:
+    image: locustio/locust:2.37.10@sha256:fe2b11f6d46bb12239c738c44c46d93a6d78d1ba4f679b9e3a673cc843d933ac
+    profiles: [performance]
+    working_dir: /mnt/locust
+    volumes:
+      - ../tests/performance:/mnt/locust
+      - ../infrastructure/runtime/mounts/locust/tls:/run/tls:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+    command: >
+      -f locustfile.py
+      --host https://gateway-service:8080
+      --headless
+      --users ${LOCUST_USERS:-50}
+      --spawn-rate ${LOCUST_SPAWN_RATE:-5}
+      --run-time ${LOCUST_RUN_TIME:-3m}
+      --csv results/run
+      --html results/report.html
+    networks:
+      - backend
+
+  postgres:
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-monster_tamers_auth}
+      POSTGRES_USER: ${POSTGRES_USER:-monster_tamers_auth}
+      POSTGRES_PASSWORD_FILE: /run/secrets/auth_db_password
+    volumes:
+      - auth-postgres-data:/var/lib/postgresql/data
+      - ../infrastructure/runtime/mounts/postgres/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/postgres/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+    entrypoint:
+      - sh
+      - -c
+      - |
+        cp /run/tls/server.crt /tmp/server.crt
+        cp /run/tls/server.key /tmp/server.key
+        chmod 644 /tmp/server.crt
+        chmod 600 /tmp/server.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  player-postgres:
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
+    environment:
+      POSTGRES_DB: ${PLAYER_POSTGRES_DB:-monster_tamers_player}
+      POSTGRES_USER: ${PLAYER_POSTGRES_USER:-monster_tamers_player}
+      POSTGRES_PASSWORD_FILE: /run/secrets/player_db_password
+    volumes:
+      - player-postgres-data:/var/lib/postgresql/data
+      - ../infrastructure/runtime/mounts/player-postgres/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/player-postgres/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+    entrypoint:
+      - sh
+      - -c
+      - |
+        cp /run/tls/server.crt /tmp/server.crt
+        cp /run/tls/server.key /tmp/server.key
+        chmod 644 /tmp/server.crt
+        chmod 600 /tmp/server.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  monster-postgres:
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
+    environment:
+      POSTGRES_DB: ${MONSTER_POSTGRES_DB:-monster_tamers_monster}
+      POSTGRES_USER: ${MONSTER_POSTGRES_USER:-monster_tamers_monster}
+      POSTGRES_PASSWORD_FILE: /run/secrets/monster_db_password
+    volumes:
+      - monster-postgres-data:/var/lib/postgresql/data
+      - ../infrastructure/runtime/mounts/monster-postgres/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/monster-postgres/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+    entrypoint:
+      - sh
+      - -c
+      - |
+        cp /run/tls/server.crt /tmp/server.crt
+        cp /run/tls/server.key /tmp/server.key
+        chmod 644 /tmp/server.crt
+        chmod 600 /tmp/server.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  encounter-postgres:
+    image: backend-postgres:17.11-alpine
+    build: ../infrastructure/postgres
+    environment:
+      POSTGRES_DB: ${ENCOUNTER_POSTGRES_DB:-monster_tamers_encounter}
+      POSTGRES_USER: ${ENCOUNTER_POSTGRES_USER:-monster_tamers_encounter}
+      POSTGRES_PASSWORD_FILE: /run/secrets/encounter_db_password
+    volumes:
+      - encounter-postgres-data:/var/lib/postgresql/data
+      - ../infrastructure/runtime/mounts/encounter-postgres/tls:/run/tls:ro
+      - ../infrastructure/runtime/mounts/encounter-postgres/secrets:/run/secrets:ro
+    depends_on:
+      tls-init:
+        condition: service_completed_successfully
+    entrypoint:
+      - sh
+      - -c
+      - |
+        cp /run/tls/server.crt /tmp/server.crt
+        cp /run/tls/server.key /tmp/server.key
+        chmod 644 /tmp/server.crt
+        chmod 600 /tmp/server.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  auth-postgres-data:
+  player-postgres-data:
+  monster-postgres-data:
+  encounter-postgres-data:

@@ -1,0 +1,31 @@
+meta {
+  name: Refresh - valid
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{authUrl}}/api/auth/refresh
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: refresh_token={{refreshToken}}
+}
+
+script:post-response {
+  const cookies = [].concat(res.getHeader("set-cookie") || []).join(";");
+  const match = cookies.match(/refresh_token=([^;]+)/);
+  bru.setVar("refreshToken", match ? match[1] : "");
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns a new access token", function() {
+    expect(res.getBody().accessToken).to.be.a("string");
+  });
+}

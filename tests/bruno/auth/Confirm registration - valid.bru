@@ -1,0 +1,23 @@
+meta {
+  name: Confirm registration - valid
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{authUrl}}/api/auth/registrations/{{registrationId}}/confirmation
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "{{confirmationCode}}"
+  }
+}
+
+tests {
+  test("responds with 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

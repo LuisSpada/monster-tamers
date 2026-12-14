@@ -1,0 +1,25 @@
+meta {
+  name: List monsters - after new login
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("keeps levels, XP, stats and points", function() {
+    expect(JSON.stringify(res.getBody().map(m => ({ id: m.id, level: m.level, xp: m.xp, pendingPoints: m.pendingPoints, stats: m.stats })).sort((a, b) => a.id.localeCompare(b.id)))).to.equal(bru.getVar("monstersAfter"));
+  });
+}

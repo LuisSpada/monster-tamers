@@ -1,0 +1,31 @@
+meta {
+  name: Save team - duplicate monster
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{monsterUrl}}/api/monsters/team
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "monsterIds": ["{{monsterId}}", "{{monsterId}}"]
+  }
+}
+
+tests {
+  test("responds with 422", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.equal("team.duplicate_monster");
+  });
+}

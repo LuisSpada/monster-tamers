@@ -1,0 +1,27 @@
+meta {
+  name: Confirm registration - wrong code
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{authUrl}}/api/auth/registrations/{{newRegistrationId}}/confirmation
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "000000"
+  }
+}
+
+tests {
+  test("responds with 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.equal("auth.confirmation_code_invalid");
+  });
+}

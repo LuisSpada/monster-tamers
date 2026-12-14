@@ -1,0 +1,31 @@
+meta {
+  name: Spend stat point - unknown stat
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{monsterUrl}}/api/monsters/{{monsterId}}/stat-points
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "stat": "luck"
+  }
+}
+
+tests {
+  test("responds with 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}

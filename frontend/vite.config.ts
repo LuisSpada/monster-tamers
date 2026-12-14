@@ -1,20 +1,28 @@
-import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import tailwindcss from "@tailwindcss/vite";
+import { fileURLToPath } from "node:url";
+import { defineConfig as defineVitestConfig } from "vitest/config";
 
-export default defineConfig({
+const srcPath = fileURLToPath(new URL("./src", import.meta.url));
+
+export default defineVitestConfig({
   plugins: [react(), tailwindcss()],
-
+  resolve: { alias: { "@": srcPath } },
   server: {
-    port: 3000,
+    host: "0.0.0.0",
+    port: 5173,
+    proxy: {
+      "/api": {
+        target: "https://localhost:8080",
+        changeOrigin: true,
+        secure: false,
+      },
+    },
   },
-
-  preview: {
-    port: 3000,
-  },
-
+  preview: { host: "0.0.0.0", port: 4173 },
   test: {
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
+    css: true,
   },
 });

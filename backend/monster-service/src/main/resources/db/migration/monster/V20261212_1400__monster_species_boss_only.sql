@@ -1,0 +1,6 @@
+ALTER TABLE monster_species
+    ADD COLUMN boss_only BOOLEAN NOT NULL DEFAULT FALSE;
+
+UPDATE monster_species
+SET boss_only = TRUE
+WHERE id = '20000000-0000-0000-0000-000000000019';

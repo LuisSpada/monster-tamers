@@ -1,0 +1,31 @@
+meta {
+  name: Save team - empty
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{monsterUrl}}/api/monsters/team
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "monsterIds": []
+  }
+}
+
+tests {
+  test("responds with 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}

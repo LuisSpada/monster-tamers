@@ -1,0 +1,31 @@
+meta {
+  name: Spend stat point - foreign monster
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{monsterUrl}}/api/monsters/{{monsterId}}/stat-points
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherAccessToken}}
+}
+
+body:json {
+  {
+    "stat": "strength"
+  }
+}
+
+tests {
+  test("responds with 404", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.equal("monster.not_found");
+  });
+}

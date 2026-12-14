@@ -1,0 +1,21 @@
+meta {
+  name: Logout - wrong method
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{authUrl}}/api/auth/logout
+  body: none
+  auth: none
+}
+
+tests {
+  test("responds with 405", function() {
+    expect(res.getStatus()).to.equal(405);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}

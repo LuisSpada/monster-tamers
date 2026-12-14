@@ -1,0 +1,25 @@
+meta {
+  name: Get progress summary - malformed id
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{encounterUrl}}/internal/accounts/not-a-uuid/progress-summary
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{internalToken}}
+}
+
+tests {
+  test("responds with 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}

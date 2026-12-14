@@ -1,0 +1,31 @@
+meta {
+  name: Start battle - locked encounter
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{encounterUrl}}/api/encounters/{{lockedEncounterId}}/battles
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherAccessToken}}
+}
+
+body:json {
+  {
+    "monsterIds": ["{{otherMonsterId}}"]
+  }
+}
+
+tests {
+  test("responds with 409", function() {
+    expect(res.getStatus()).to.equal(409);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}

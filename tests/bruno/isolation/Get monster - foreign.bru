@@ -1,0 +1,25 @@
+meta {
+  name: Get monster - foreign
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters/{{monsterId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherAccessToken}}
+}
+
+tests {
+  test("responds with 404", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.equal("monster.not_found");
+  });
+}

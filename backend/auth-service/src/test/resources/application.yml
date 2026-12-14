@@ -1,0 +1,44 @@
+spring:
+  application:
+    name: auth-service
+
+  datasource:
+    url: jdbc:h2:mem:monster_tamers;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+  flyway:
+    enabled: false
+
+app:
+  jwt:
+    secret: test-secret-at-least-32-bytes-long
+    access-token-ttl: 15m
+
+  crypto:
+    email-key: test-email-encryption-key-at-least-32-bytes
+  
+  refresh-token:
+    ttl: 30d
+    cookie:
+      name: refresh_token
+      path: /api/auth
+      secure: true
+      same-site: Strict
+
+  login-attempts:
+    max-attempts: 5
+    refill-duration: 15m
+    max-buckets: 10000
+
+  player:
+    base-url: http://localhost:8082
+    connect-timeout: 2s
+    read-timeout: 3s
+
+  mail:
+    mode: logging

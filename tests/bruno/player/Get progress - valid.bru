@@ -1,0 +1,25 @@
+meta {
+  name: Get progress - valid
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{playerUrl}}/api/players/me/progress
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the progress summary", function() {
+    expect(res.getBody().collectionSize).to.be.a("number");
+  });
+}

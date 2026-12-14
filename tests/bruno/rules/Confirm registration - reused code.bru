@@ -1,0 +1,27 @@
+meta {
+  name: Confirm registration - reused code
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{authUrl}}/api/auth/registrations/{{registrationId}}/confirmation
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "{{confirmationCode}}"
+  }
+}
+
+tests {
+  test("is rejected", function() {
+    expect(res.getStatus()).to.be.oneOf([400, 409]);
+  });
+
+  test("returns a problem detail with an error code", function() {
+    expect(res.getBody().code).to.be.a("string");
+  });
+}

@@ -1,0 +1,31 @@
+meta {
+  name: Get team - after new login
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{monsterUrl}}/api/monsters/team
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  const team = res.getBody().monsterIds;
+  bru.setVar("modifiedTeamMonsterIds", JSON.stringify([team[2], team[0]]));
+  bru.setVar("removedTeamMonsterId", team[1]);
+}
+
+tests {
+  test("responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("keeps the team", function() {
+    expect(res.getBody().monsterIds).to.deep.equal(JSON.parse(bru.getVar("teamMonsterIds")));
+  });
+}
