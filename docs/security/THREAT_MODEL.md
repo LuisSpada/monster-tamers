@@ -10,6 +10,11 @@
 
 ## Data Flow Diagram (DFD)
 
+![Monster Tamers Threat Model — System Data Flows & Trust Boundaries (TB1–TB5)](threat-model-dfd.svg)
+
+<details>
+<summary>Mermaid source (aggregated flows)</summary>
+
 ```mermaid
 flowchart LR
     User[Player Browser]
@@ -57,6 +62,8 @@ flowchart LR
     Monster -->|"13 JDBC over TLS (TB2)"| MonsterDB
     Encounter -->|"14 JDBC over TLS (TB2)"| EncounterDB
 ```
+
+</details>
 
 ## Data Flow Review
 

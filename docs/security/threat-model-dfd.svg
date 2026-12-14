@@ -1,0 +1,292 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" role="img" aria-labelledby="title description">
+  <title id="title">Monster Tamers Threat Model — Data Flows and Trust Boundaries (TB1–TB5)</title>
+  <desc id="description">Symmetric threat-model data-flow diagram of Monster Tamers showing all five trust boundaries: TB1 (Browser to Standalone HTTPS Frontend :3000 and HTTPS API Gateway :8080), TB2 (Application services to four isolated PostgreSQL instances over JDBC with TLS verify-full), TB3 (Private backend network with mutual TLS and 60s SCOPE_internal service JWTs), TB4 (GitHub repository, dependencies, and CI/CD pipeline), and TB5 (Developer workstation secrets and external AI coding agents).</desc>
+
+  <defs>
+    <marker id="arrow-public" markerWidth="9" markerHeight="9" refX="7.5" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8.5,3 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-internal" markerWidth="9" markerHeight="9" refX="7.5" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8.5,3 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrow-db" markerWidth="9" markerHeight="9" refX="7.5" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8.5,3 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-tb4" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7.5,3 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-tb5" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7.5,3 z" fill="#be185d"/>
+    </marker>
+
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .bg { fill: #ffffff; }
+      .title { font-size: 22px; font-weight: 700; fill: #0f172a; text-anchor: middle; }
+
+      /* Zone / Boundary containers */
+      .zone-backend { fill: #faf8ff; stroke: #7c3aed; stroke-width: 2; stroke-dasharray: 8 5; rx: 14; }
+      .zone-data { fill: #f0fdf4; stroke: #059669; stroke-width: 2; stroke-dasharray: 8 5; rx: 14; }
+      .zone-tb4 { fill: #fffbeb; stroke: #d97706; stroke-width: 2; stroke-dasharray: 7 4; rx: 12; }
+      .zone-tb5 { fill: #fdf2f8; stroke: #be185d; stroke-width: 2; stroke-dasharray: 7 4; rx: 12; }
+      .zone-frontend { fill: #f0f9ff; stroke: #0284c7; stroke-width: 1.5; stroke-dasharray: 5 4; rx: 10; }
+
+      /* Trust boundary lines */
+      .tb1-line { stroke: #dc2626; stroke-width: 2.2; stroke-dasharray: 8 5; fill: none; }
+      .tb2-line { stroke: #059669; stroke-width: 2.2; stroke-dasharray: 8 5; fill: none; }
+
+      /* Nodes */
+      .node-user { fill: #fef2f2; stroke: #dc2626; stroke-width: 2; rx: 10; }
+      .node-frontend { fill: #e0f2fe; stroke: #0284c7; stroke-width: 2; rx: 10; }
+      .node-gateway { fill: #eff6ff; stroke: #2563eb; stroke-width: 2.2; rx: 10; }
+      .node-service { fill: #ffffff; stroke: #2563eb; stroke-width: 2; rx: 10; }
+      .node-sim { fill: #f5f3ff; stroke: #7c3aed; stroke-width: 2; rx: 10; }
+      .node-db { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 10; }
+
+      /* Typography */
+      .node-title { font-size: 15px; font-weight: 700; fill: #0f172a; text-anchor: middle; }
+      .node-sub { font-size: 11.5px; font-weight: 500; fill: #475569; text-anchor: middle; }
+      .corner-title { font-size: 14px; font-weight: 700; fill: #0f172a; text-anchor: middle; }
+      .corner-sub { font-size: 11.5px; fill: #475569; text-anchor: middle; }
+      .zone-note { font-size: 11.5px; font-weight: 600; fill: #64748b; }
+
+      /* Badges */
+      .badge-tb1 { fill: #dc2626; rx: 6; }
+      .badge-tb2 { fill: #059669; rx: 6; }
+      .badge-tb3 { fill: #7c3aed; rx: 6; }
+      .badge-tb4 { fill: #d97706; rx: 6; }
+      .badge-tb5 { fill: #be185d; rx: 6; }
+      .badge-text { font-size: 11.5px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+      .threat-pill { fill: #ffffff; stroke-width: 1.2; rx: 5; }
+      .threat-text { font-size: 10.5px; font-weight: 600; text-anchor: middle; }
+
+      /* Flows */
+      .line-public { stroke: #2563eb; stroke-width: 2; fill: none; marker-end: url(#arrow-public); }
+      .line-internal { stroke: #7c3aed; stroke-width: 1.9; stroke-dasharray: 6 4; fill: none; marker-end: url(#arrow-internal); }
+      .line-db { stroke: #059669; stroke-width: 2; fill: none; marker-end: url(#arrow-db); }
+      .line-tb4 { stroke: #d97706; stroke-width: 1.7; stroke-dasharray: 5 4; fill: none; marker-end: url(#arrow-tb4); }
+      .line-tb5 { stroke: #be185d; stroke-width: 1.7; stroke-dasharray: 5 4; fill: none; marker-end: url(#arrow-tb5); }
+
+      .flow-label { font-size: 11px; font-weight: 600; fill: #1e293b; text-anchor: middle; }
+      .flow-label-purple { font-size: 11px; font-weight: 600; fill: #5b21b6; text-anchor: middle; }
+      .flow-label-bg { fill: #ffffff; opacity: 0.94; rx: 4; }
+      .flow-num-bg { fill: #ffffff; stroke-width: 1.5; }
+      .flow-num { font-size: 10.5px; font-weight: 700; text-anchor: middle; }
+
+      /* Legend */
+      .legend-box { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.2; rx: 10; }
+      .legend-text { font-size: 12px; font-weight: 500; fill: #334155; }
+    </style>
+  </defs>
+
+  <!-- White background for clean copy/export -->
+  <rect x="0" y="0" width="1200" height="820" class="bg"/>
+
+  <!-- Diagram Title -->
+  <text x="600" y="34" class="title">Monster Tamers — System Data Flows &amp; Trust Boundaries (TB1–TB5)</text>
+
+  <!-- ==================== TOP-LEFT CORNER: TB4 (Supply Chain & CI/CD) ==================== -->
+  <rect x="30" y="54" width="290" height="142" class="zone-tb4"/>
+  <rect x="44" y="64" width="262" height="22" class="badge-tb4"/>
+  <text x="175" y="79" class="badge-text">TB4 · Source Repo &amp; CI/CD Pipeline</text>
+  <text x="175" y="108" class="corner-title">GitHub Repo &amp; Actions</text>
+  <text x="175" y="126" class="corner-sub">Maven / npm deps · SpotBugs + FindSecBugs</text>
+  <text x="175" y="143" class="corner-sub">SHA-pinned non-root images · Trivy 0C/0H</text>
+  <rect x="95" y="156" width="160" height="24" class="threat-pill" stroke="#d97706"/>
+  <text x="175" y="172" class="threat-text" fill="#b45309">Threats: T8 (Supply Chain)</text>
+
+  <!-- Connector from TB4 to Runtime -->
+  <path d="M175 196 L175 236" class="line-tb4"/>
+  <rect x="112" y="205" width="126" height="18" class="flow-label-bg"/>
+  <text x="175" y="218" class="flow-label" fill="#b45309">verified images</text>
+
+  <!-- ==================== TOP-RIGHT CORNER: TB5 (Dev Workstation & AI Agents) ==================== -->
+  <rect x="880" y="54" width="290" height="142" class="zone-tb5"/>
+  <rect x="894" y="64" width="262" height="22" class="badge-tb5"/>
+  <text x="1025" y="79" class="badge-text">TB5 · Workstation Secrets ↔ AI Agents</text>
+  <text x="1025" y="108" class="corner-title">Local Dev &amp; External LLMs</text>
+  <text x="1025" y="126" class="corner-sub">.env · ca.key · jwt-secret · db-passwords</text>
+  <text x="1025" y="143" class="corner-sub">CI .gitignore checks · Prompt hygiene</text>
+  <rect x="935" y="156" width="180" height="24" class="threat-pill" stroke="#be185d"/>
+  <text x="1025" y="172" class="threat-text" fill="#9d174d">Threats: T14 (Secret Exposure)</text>
+
+  <!-- Connector from TB5 to Runtime -->
+  <path d="M1025 196 L1025 236" class="line-tb5"/>
+  <rect x="955" y="205" width="140" height="18" class="flow-label-bg"/>
+  <text x="1025" y="218" class="flow-label" fill="#9d174d">git-ignored secrets</text>
+
+  <!-- ==================== TOP-CENTER: USER, TB1, STANDALONE FRONTEND ==================== -->
+  <!-- Player Browser -->
+  <rect x="490" y="54" width="220" height="44" class="node-user"/>
+  <text x="600" y="73" class="node-title">Player Browser</text>
+  <text x="600" y="90" class="node-sub">Untrusted User Device</text>
+
+  <!-- TB1 Boundary Line -->
+  <line x1="345" y1="118" x2="855" y2="118" class="tb1-line"/>
+  <rect x="345" y="107" width="136" height="22" class="badge-tb1"/>
+  <text x="413" y="122" class="badge-text">TB1 · Edge HTTPS</text>
+  <rect x="678" y="107" width="177" height="22" class="threat-pill" stroke="#dc2626"/>
+  <text x="766.5" y="121.5" class="threat-text" font-size="10" fill="#b91c1c">T1–3, T5, T9–10, T15, T17–19</text>
+
+  <!-- Arrow 1: Browser -> Standalone Frontend -->
+  <path d="M600 98 L600 138" class="line-public"/>
+  <rect x="546" y="108" width="108" height="20" class="flow-label-bg" stroke="#2563eb" stroke-width="1"/>
+  <text x="600" y="122" class="flow-label" fill="#1d4ed8">1 · HTTPS :3000</text>
+
+  <!-- Standalone Frontend Container (outside backend network) -->
+  <rect x="415" y="138" width="370" height="58" class="node-frontend"/>
+  <text x="600" y="160" class="node-title">Standalone Frontend (Nginx SPA)</text>
+  <text x="600" y="177" class="node-sub">HTTPS :3000 · TLS 1.2/1.3 · CSP · non-root · outside backend net</text>
+
+  <!-- Arrow 2: Frontend (SPA in browser) -> Gateway -->
+  <path d="M600 196 L600 264" class="line-public"/>
+  <rect x="458" y="206" width="284" height="20" class="flow-label-bg" stroke="#2563eb" stroke-width="1"/>
+  <text x="600" y="220" class="flow-label" fill="#1d4ed8">2 · HTTPS :8080 + JWT / HttpOnly Cookie (TB1)</text>
+
+  <!-- ==================== MIDDLE ZONE: TB3 PRIVATE BACKEND NETWORK ==================== -->
+  <rect x="30" y="238" width="1140" height="346" class="zone-backend"/>
+  <rect x="44" y="248" width="346" height="22" class="badge-tb3"/>
+  <text x="217" y="263" class="badge-text">TB3 · Private backend Network (mTLS + 60s Service JWTs)</text>
+  <rect x="896" y="248" width="260" height="22" class="threat-pill" stroke="#7c3aed"/>
+  <text x="1026" y="263" class="threat-text" fill="#6d28d9">T4, T6, T11, T16, T20 · No internal ports</text>
+
+  <!-- API Gateway (Dead Center) -->
+  <rect x="450" y="266" width="300" height="54" class="node-gateway"/>
+  <text x="600" y="288" class="node-title">API Gateway (:8080)</text>
+  <text x="600" y="306" class="node-sub">Audit · Per-IP Rate Limit · CORS · Circuit Breakers</text>
+
+  <!-- Symmetric Fan-out Arrows 3–6 from Gateway to Services -->
+  <path d="M510 320 L510 342 L180 342 L180 378" class="line-public"/>
+  <path d="M565 320 L565 356 L460 356 L460 378" class="line-public"/>
+  <path d="M635 320 L635 356 L740 356 L740 378" class="line-public"/>
+  <path d="M690 320 L690 342 L1020 342 L1020 378" class="line-public"/>
+
+  <!-- Clean flow badges for 3–6 -->
+  <rect x="278" y="332" width="106" height="19" class="flow-label-bg" stroke="#2563eb" stroke-width="1"/>
+  <text x="331" y="345" class="flow-label" fill="#1d4ed8">3 · mTLS (Auth)</text>
+
+  <rect x="473" y="346" width="94" height="19" class="flow-label-bg" stroke="#2563eb" stroke-width="1"/>
+  <text x="520" y="359" class="flow-label" fill="#1d4ed8">4 · mTLS + JWT</text>
+
+  <rect x="633" y="346" width="94" height="19" class="flow-label-bg" stroke="#2563eb" stroke-width="1"/>
+  <text x="680" y="359" class="flow-label" fill="#1d4ed8">5 · mTLS + JWT</text>
+
+  <rect x="816" y="332" width="110" height="19" class="flow-label-bg" stroke="#2563eb" stroke-width="1"/>
+  <text x="871" y="345" class="flow-label" fill="#1d4ed8">6 · mTLS + JWT</text>
+
+  <!-- 4 Symmetric Microservices (Centers: 180, 460, 740, 1020; width 220 each) -->
+  <!-- Auth Service -->
+  <rect x="70" y="378" width="220" height="58" class="node-service"/>
+  <text x="180" y="401" class="node-title">Auth Service</text>
+  <text x="180" y="419" class="node-sub">BCrypt · Login Limiter · AES-GCM</text>
+
+  <!-- Player Service -->
+  <rect x="350" y="378" width="220" height="58" class="node-service"/>
+  <text x="460" y="401" class="node-title">Player Service</text>
+  <text x="460" y="419" class="node-sub">Profile · Progress · Outbox</text>
+
+  <!-- Monster Service -->
+  <rect x="630" y="378" width="220" height="58" class="node-service"/>
+  <text x="740" y="401" class="node-title">Monster Service</text>
+  <text x="740" y="419" class="node-sub">Collection · Teams · Row Locks</text>
+
+  <!-- Encounter Service -->
+  <rect x="910" y="378" width="220" height="58" class="node-service"/>
+  <text x="1020" y="401" class="node-title">Encounter Service</text>
+  <text x="1020" y="419" class="node-sub">Battles · Progression · Drops</text>
+
+  <!-- Straight Vertical DB Lines (Drawn BEFORE horizontal internal crossing lines for visual clarity) -->
+  <path d="M180 436 L180 658" class="line-db"/>
+  <path d="M460 436 L460 658" class="line-db"/>
+  <path d="M740 436 L740 658" class="line-db"/>
+  <path d="M1020 436 L1020 658" class="line-db"/>
+
+  <!-- Horizontal East-West Internal Calls (7, 8, 9) -->
+  <!-- 7: Auth -> Player -->
+  <path d="M290 407 L350 407" class="line-internal"/>
+  <circle cx="320" cy="393" r="10" class="flow-num-bg" stroke="#7c3aed"/>
+  <text x="320" y="397" class="flow-num" fill="#6d28d9">7</text>
+
+  <!-- 8: Player -> Monster -->
+  <path d="M570 407 L630 407" class="line-internal"/>
+  <circle cx="600" cy="393" r="10" class="flow-num-bg" stroke="#7c3aed"/>
+  <text x="600" y="397" class="flow-num" fill="#6d28d9">8</text>
+
+  <!-- 9: Encounter -> Monster -->
+  <path d="M910 407 L850 407" class="line-internal"/>
+  <circle cx="880" cy="393" r="10" class="flow-num-bg" stroke="#7c3aed"/>
+  <text x="880" y="397" class="flow-num" fill="#6d28d9">9</text>
+
+  <!-- 8a: Player -> Encounter (clean bus below row 2, above Simulator) -->
+  <path d="M510 436 L510 472 L955 472 L955 436" class="line-internal"/>
+  <rect x="524" y="462" width="152" height="19" class="flow-label-bg" stroke="#7c3aed" stroke-width="1"/>
+  <text x="600" y="475" class="flow-label-purple">8a · progress-summary</text>
+
+  <!-- Simulator Service (Dead Center x=600, sitting symmetrically between PlayerDB and MonsterDB lines) -->
+  <rect x="490" y="506" width="220" height="58" class="node-sim"/>
+  <text x="600" y="529" class="node-title">Simulator Service</text>
+  <text x="600" y="547" class="node-sub">Stateless · 10-Round Cap · SplitMix64</text>
+
+  <!-- 10: Encounter -> Simulator -->
+  <path d="M985 436 L985 535 L710 535" class="line-internal"/>
+  <rect x="782" y="525" width="166" height="19" class="flow-label-bg" stroke="#7c3aed" stroke-width="1"/>
+  <text x="865" y="538" class="flow-label-purple">10 · POST /internal/battles</text>
+
+  <!-- Symmetric note box on left balancing arrow 10 visually -->
+  <rect x="218" y="514" width="208" height="42" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.2" rx="8"/>
+  <text x="322" y="532" class="flow-label-purple">Internal Calls (7, 8, 8a, 9, 10)</text>
+  <text x="322" y="547" class="node-sub">mTLS + 60s SCOPE_internal JWT</text>
+
+  <!-- ==================== TRUST BOUNDARY TB2 (Services <-> PostgreSQL) ==================== -->
+  <line x1="30" y1="620" x2="1170" y2="620" class="tb2-line"/>
+  <rect x="295" y="609" width="610" height="22" class="badge-tb2"/>
+  <text x="600" y="624" class="badge-text">TB2 · Services ↔ PostgreSQL (JDBC + TLS verify-full · Per-DB Secrets · T7, T13, T21)</text>
+
+  <!-- Numbered DB flow pills symmetrically aligned above TB2 -->
+  <circle cx="180" cy="596" r="11" class="flow-num-bg" stroke="#059669"/>
+  <text x="180" y="600" class="flow-num" fill="#047857">11</text>
+
+  <circle cx="460" cy="596" r="11" class="flow-num-bg" stroke="#059669"/>
+  <text x="460" y="600" class="flow-num" fill="#047857">12</text>
+
+  <circle cx="740" cy="596" r="11" class="flow-num-bg" stroke="#059669"/>
+  <text x="740" y="600" class="flow-num" fill="#047857">13</text>
+
+  <circle cx="1020" cy="596" r="11" class="flow-num-bg" stroke="#059669"/>
+  <text x="1020" y="600" class="flow-num" fill="#047857">14</text>
+
+  <!-- ==================== BOTTOM ZONE: ISOLATED POSTGRESQL DATA STORES ==================== -->
+  <rect x="30" y="644" width="1140" height="94" class="zone-data"/>
+
+  <!-- 4 Symmetric DB Cards (Centers: 180, 460, 740, 1020) -->
+  <rect x="70" y="660" width="220" height="62" class="node-db"/>
+  <text x="180" y="685" class="node-title">Auth PostgreSQL</text>
+  <text x="180" y="704" class="node-sub">Accounts · AES-GCM Email · Tokens</text>
+
+  <rect x="350" y="660" width="220" height="62" class="node-db"/>
+  <text x="460" y="685" class="node-title">Player PostgreSQL</text>
+  <text x="460" y="704" class="node-sub">Profiles · Onboarding Outbox</text>
+
+  <rect x="630" y="660" width="220" height="62" class="node-db"/>
+  <text x="740" y="685" class="node-title">Monster PostgreSQL</text>
+  <text x="740" y="704" class="node-sub">Monsters · Species · Teams</text>
+
+  <rect x="910" y="660" width="220" height="62" class="node-db"/>
+  <text x="1020" y="685" class="node-title">Encounter PostgreSQL</text>
+  <text x="1020" y="704" class="node-sub">Progress · Battle History</text>
+
+  <!-- ==================== FOOTER LEGEND ==================== -->
+  <rect x="30" y="756" width="1140" height="44" class="legend-box"/>
+
+  <line x1="56" y1="778" x2="98" y2="778" class="line-public"/>
+  <text x="108" y="782" class="legend-text">HTTPS / Gateway mTLS (1–6)</text>
+
+  <line x1="322" y1="778" x2="364" y2="778" class="line-internal"/>
+  <text x="374" y="782" class="legend-text">Internal mTLS + Service JWT (7–10)</text>
+
+  <line x1="636" y1="778" x2="678" y2="778" class="line-db"/>
+  <text x="688" y="782" class="legend-text">JDBC + TLS verify-full (11–14)</text>
+
+  <line x1="912" y1="778" x2="954" y2="778" class="tb1-line"/>
+  <text x="964" y="782" class="legend-text">Trust Boundaries (TB1–TB5)</text>
+</svg>
