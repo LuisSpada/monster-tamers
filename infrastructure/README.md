@@ -19,11 +19,14 @@ the complete backend stack on one private bridge network (`backend`) —
 completely independent of the frontend:
 
 - **One-shot bootstrap container (1):**
-  - `tls-init` (`USER init`, pinned `alpine:3.25.0` with `openssl` +
-    `openjdk21-jre-headless`) — runs automatically before all services
-    (`depends_on: service_completed_successfully`), idempotently generates local
-    TLS certificates and runtime secrets, and stages per-service least-privilege
-    read-only mount directories under `infrastructure/runtime/mounts/<service>/{tls,secrets}`
+  - `tls-init` (pinned `alpine:3.25.0` with `openssl` +
+    `openjdk21-jre-headless`; image defaults to `USER init`, UID 1000) —
+    Compose maps `LOCAL_UID`/`LOCAL_GID` (default `1000:1000`) for bind-mount
+    ownership; initialization rejects UID 0. It runs automatically before all
+    services (`depends_on: service_completed_successfully`), idempotently
+    generates local TLS certificates and runtime secrets, and stages
+    per-service least-privilege read-only mount directories under
+    `infrastructure/runtime/mounts/<service>/{tls,secrets}`
 - **Publicly exposed container (1):**
   - `gateway-service` (`8080:8080`, `USER app`, pinned `alpine:3.25.0`) — Spring
     Cloud Gateway (one-way HTTPS at the edge, mTLS client downstream, CORS for
@@ -91,6 +94,11 @@ done
 # Frontend HTTPS + security headers (CSP, nosniff, DENY, Referrer-Policy)
 curl -fsSL --cacert infrastructure/runtime/tls/ca.crt -I https://localhost:3000/
 ```
+
+On Windows, if `curl -V` reports **Schannel** and curl cannot determine the
+certificate revocation status, add `--ssl-revoke-best-effort` to the curl
+command. This only permits unavailable revocation status; `--cacert` and normal
+certificate-chain and hostname verification remain enabled.
 
 ### 2. Plaintext HTTP & Untrusted Certificate Rejection
 
@@ -180,7 +188,8 @@ docker compose -f frontend/compose.yaml exec -T frontend id
 
 Expected: `uid` is non-zero across **all** containers (`app` on all 6 backend
 services, `postgres` UID `70` and PID 1 on all 4 databases, `nginx` on
-standalone `frontend`, and `init` UID `1000` on `tls-init`).
+standalone `frontend`, and `tls-init` using UID `1000` by default or the
+non-zero `LOCAL_UID` override).
 
 ### 6. End-to-End Gameplay Smoke Test
 

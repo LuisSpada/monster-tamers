@@ -21,6 +21,10 @@ call() {
   local body="${4:-}"
 
   local args=(--silent --show-error --cacert "$CA" -X "$method" -o "$WORK_DIR/body" -w '%{http_code}')
+
+  if curl -V | grep -qi 'Schannel'; then
+      args+=(--ssl-revoke-best-effort)
+  fi
   args+=(-b "$WORK_DIR/cookies" -c "$WORK_DIR/cookies")
   if [[ -n "$token" ]]; then
     args+=(-H "Authorization: Bearer $token")

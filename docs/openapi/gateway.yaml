@@ -32,8 +32,8 @@ paths:
       - gateway-fallback-controller
       operationId: fallback
       responses:
-        '200':
-          description: OK
+        '503':
+          description: Service unavailable
           content:
             '*/*':
               schema:
@@ -45,8 +45,8 @@ paths:
       - gateway-fallback-controller
       operationId: fallback_2
       responses:
-        '200':
-          description: OK
+        '503':
+          description: Service unavailable
           content:
             '*/*':
               schema:
@@ -58,8 +58,8 @@ paths:
       - gateway-fallback-controller
       operationId: fallback_1
       responses:
-        '200':
-          description: OK
+        '503':
+          description: Service unavailable
           content:
             '*/*':
               schema:
@@ -71,8 +71,8 @@ paths:
       - gateway-fallback-controller
       operationId: fallback_3
       responses:
-        '200':
-          description: OK
+        '503':
+          description: Service unavailable
           content:
             '*/*':
               schema:
@@ -84,8 +84,8 @@ paths:
       - gateway-fallback-controller
       operationId: fallback_6
       responses:
-        '200':
-          description: OK
+        '503':
+          description: Service unavailable
           content:
             '*/*':
               schema:
@@ -97,8 +97,8 @@ paths:
       - gateway-fallback-controller
       operationId: fallback_5
       responses:
-        '200':
-          description: OK
+        '503':
+          description: Service unavailable
           content:
             '*/*':
               schema:
@@ -110,8 +110,8 @@ paths:
       - gateway-fallback-controller
       operationId: fallback_4
       responses:
-        '200':
-          description: OK
+        '503':
+          description: Service unavailable
           content:
             '*/*':
               schema:

@@ -120,10 +120,12 @@ docker compose up --build -d --wait
 `docker compose` from the root or `docker compose -f backend/compose.yaml`
 targets the exact same Compose project.)*
 
-On first startup, `tls-init` runs automatically as non-root (`USER init`, no
-host OpenSSL, `keytool`, or PowerShell required) and generates all git-ignored
-runtime material under `infrastructure/runtime/` (skipping existing files on
-subsequent restarts):
+On first startup, `tls-init` runs automatically as non-root (the image defaults
+to `USER init`, UID 1000; Compose maps `LOCAL_UID`/`LOCAL_GID` to match host
+bind-mount ownership, defaulting to `1000:1000`). UID 0 is rejected. No host
+OpenSSL, `keytool`, or PowerShell is required. It generates git-ignored runtime
+material under `infrastructure/runtime/` (skipping existing files on subsequent
+restarts):
 
 - Local development CA (`tls/ca.crt`, `tls/ca.key`), shared `tls/truststore.p12`,
   `tls/tls-password.txt`, and per-service/DB `server.p12` / `server.crt` certs

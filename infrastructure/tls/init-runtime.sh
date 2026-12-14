@@ -1,5 +1,10 @@
 #!/bin/sh
 set -eu
+if [ "$(id -u)" -eq 0 ]; then
+  echo "tls-init must not run as UID 0." >&2
+  exit 1
+fi
+umask 022
 
 RUNTIME_DIR="infrastructure/runtime"
 TLS_DIR="${RUNTIME_DIR}/tls"
@@ -156,6 +161,18 @@ stage_postgres_service "encounter-postgres" "encounter.txt" "encounter_db_passwo
 mkdir -p "${MOUNTS_DIR}/locust/tls"
 cp "${TLS_DIR}/ca.crt" "${MOUNTS_DIR}/locust/tls/ca.crt"
 
-# 5. Ensure non-root container users can traverse and read staged files
-find "${MOUNTS_DIR}" -type d -exec chmod 755 {} \;
-find "${MOUNTS_DIR}" -type f -exec chmod 644 {} \;
+# 5. Ensure non-root container users can traverse and read staged files.
+#    chmod is best-effort: some Windows bind mounts refuse it for directories
+#    (mode bits are not enforceable there). Readability is verified below,
+#    and the script still fails if anything is not readable by others.
+find "${MOUNTS_DIR}" -type d ! -perm 755 -exec chmod 755 {} + 2>/dev/null \
+  || echo "note: chmod not permitted on some directories; verifying readability instead" >&2
+find "${MOUNTS_DIR}" -type f ! -perm 644 -exec chmod 644 {} + 2>/dev/null \
+  || echo "note: chmod not permitted on some files; verifying readability instead" >&2
+
+bad="$(find "${MOUNTS_DIR}" \( -type d ! -perm -005 \) -o \( -type f ! -perm -004 \) | head -n 5)"
+if [ -n "${bad}" ]; then
+  echo "Staged files not readable by non-root containers:" >&2
+  echo "${bad}" >&2
+  exit 1
+fi
