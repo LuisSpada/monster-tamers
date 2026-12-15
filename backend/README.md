@@ -24,7 +24,7 @@ The Monster Tamers backend is a multi-module Maven project built with **Java 21*
 | `encounter-service` | Encounter catalogue, battle orchestration, persisted battle history, and reward coordination |
 | `simulator-service` | Internal stateless battle simulation engine (no public Gateway route) |
 | `shared-contracts` | Framework-light shared DTOs, contracts, and structured `SecurityAuditLogger` |
-| `shared-web` | Shared Spring MVC, OAuth2 Resource Server JWT security, mTLS/resilient `RestClient`, and RFC 7807 error handling |
+| `shared-web` | Shared Spring MVC, OAuth2 Resource Server JWT security, mTLS/resilient `RestClient`, and RFC 9457 Problem Details error handling |
 | `shared-outbox` | Shared transactional outbox infrastructure for reliable cross-service onboarding |
 
 Service modules do not depend on another service's implementation module.
@@ -146,16 +146,27 @@ generates all required secrets (`tls_password`, `jwt_secret`,
 `email_encryption_key`, and per-DB passwords), so a `backend/.env` file is
 **optional** for standard local runs.
 
-To override defaults (for example, to enable SMTP delivery or adjust rate
-limits), copy the template and pass `--env-file backend/.env` to Compose:
+To override Compose-wired defaults (such as database names/users, `MAIL_*`
+settings, or Gateway rate-limit variables), copy the template and pass
+`--env-file backend/.env` to Compose:
 
 ```bash
 cp backend/.env.example backend/.env
 ```
 
-`backend/.env` is ignored by Git and must never be committed.
+`backend/.env` is ignored by Git and must never be committed. Note that
+`backend/.env.example` provides the database and `MAIL_*` variables; Gateway
+rate-limit variables can also be added to `backend/.env` or exported in the
+shell before invoking Compose.
 
 ### Auth, Session & Rate-Limit Variables
+
+The `gateway-service` rate-limit variables below are wired through
+`backend/compose.yaml` and can be overridden via `--env-file backend/.env` or
+environment variables. The `auth-service` session, JWT, and login-throttling
+variables are read by `auth-service/src/main/resources/application.yml` (used
+when running `auth-service` directly on a local JVM; `backend/compose.yaml`
+does not forward them and uses the defaults below):
 
 | Service | Variable | Default |
 |---|---|---|
@@ -214,6 +225,7 @@ docker build -f simulator-service/Dockerfile -t monster-tamers-simulator .
 ```
 
 All backend images run as the non-root `app` user on a SHA-pinned
-`eclipse-temurin:21-jre-alpine` base, mount TLS material read-only under
+`alpine:3.25.0` base with `openjdk21-jre-headless` (built via SHA-pinned
+`maven:3.9.11-eclipse-temurin-21-alpine`), mount TLS material read-only under
 `/run/tls/` and secrets under `/run/secrets/`, and never bake keys or secrets
 into image layers.

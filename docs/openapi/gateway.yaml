@@ -2,154 +2,206 @@ openapi: 3.0.3
 info:
   title: Monster Tamers API Gateway
   version: 1.0.0
-  description: Public HTTPS entry point for the Monster Tamers services.
+  description: >-
+    Public HTTPS entry point for the Monster Tamers services. Routes
+    /api/auth/**, /api/players/**, /api/monsters/**, and /api/encounters/** to
+    their backing microservices over mTLS (documented in each service's OpenAPI
+    spec), aggregates Swagger UI at /swagger-ui.html, and applies per-IP token
+    bucket rate limiting (default 120 req/min; exempt on /actuator/health and
+    OPTIONS preflight) that adds X-RateLimit-Remaining on allowed requests and
+    returns 429 Too Many Requests with Retry-After when exceeded.
 servers:
 - url: https://localhost:8080
 paths:
   /actuator/health:
     get:
       summary: Gateway health
+      description: Exempt from per-IP rate limiting.
+      security: []
       responses:
         '200':
           description: Gateway is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /actuator/info:
+    get:
+      summary: Gateway actuator information
       security: []
+      responses:
+        '200':
+          description: Actuator information
+          headers:
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api:
     get:
       summary: API information
+      security: []
       responses:
         '200':
           description: API metadata
+          headers:
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
           content:
             application/json:
               schema:
                 type: object
                 additionalProperties:
                   type: string
-      security: []
-  /fallback/{service}:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /docs/{service}/v3/api-docs:
     get:
-      tags:
-      - gateway-fallback-controller
-      operationId: fallback
-      responses:
-        '503':
-          description: Service unavailable
-          content:
-            '*/*':
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-      summary: Gateway fallback for GET requests
+      summary: Proxied upstream OpenAPI specification
+      description: >-
+        Routes to the upstream service's /v3/api-docs endpoint over mTLS for
+        aggregated Swagger UI (/swagger-ui.html).
       security: []
-    put:
-      tags:
-      - gateway-fallback-controller
-      operationId: fallback_2
+      parameters:
+      - name: service
+        in: path
+        required: true
+        description: Upstream service identifier
+        schema:
+          type: string
+          enum:
+          - auth
+          - players
+          - monsters
+          - encounters
       responses:
-        '503':
-          description: Service unavailable
+        '200':
+          description: OpenAPI document for the selected service
+          headers:
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: '#/components/schemas/ProblemDetail'
-      summary: Gateway fallback for PUT requests
-      security: []
-    post:
-      tags:
-      - gateway-fallback-controller
-      operationId: fallback_1
-      responses:
-        '503':
-          description: Service unavailable
-          content:
-            '*/*':
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-      summary: Gateway fallback for POST requests
-      security: []
-    delete:
-      tags:
-      - gateway-fallback-controller
-      operationId: fallback_3
-      responses:
-        '503':
-          description: Service unavailable
-          content:
-            '*/*':
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-      summary: Gateway fallback for DELETE requests
-      security: []
-    options:
-      tags:
-      - gateway-fallback-controller
-      operationId: fallback_6
-      responses:
-        '503':
-          description: Service unavailable
-          content:
-            '*/*':
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-      summary: Gateway fallback for OPTIONS requests
-      security: []
-    head:
-      tags:
-      - gateway-fallback-controller
-      operationId: fallback_5
-      responses:
-        '503':
-          description: Service unavailable
-          content:
-            '*/*':
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-      summary: Gateway fallback for HEAD requests
-      security: []
-    patch:
-      tags:
-      - gateway-fallback-controller
-      operationId: fallback_4
-      responses:
-        '503':
-          description: Service unavailable
-          content:
-            '*/*':
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-      summary: Gateway fallback for PATCH requests
-      security: []
+                type: object
+                additionalProperties: true
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /fallback/{service}:
     parameters:
     - name: service
       in: path
       required: true
+      description: Backend service associated with the circuit-breaker fallback
       schema:
         type: string
-      description: Backend service associated with the fallback
-  /actuator/info:
+        enum:
+        - auth
+        - players
+        - monsters
+        - encounters
     get:
-      summary: Gateway actuator information
-      responses:
-        '200':
-          description: Actuator information
+      summary: Gateway circuit-breaker fallback for GET requests
       security: []
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      summary: Gateway circuit-breaker fallback for PUT requests
+      security: []
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      summary: Gateway circuit-breaker fallback for POST requests
+      security: []
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      summary: Gateway circuit-breaker fallback for DELETE requests
+      security: []
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    options:
+      summary: Gateway circuit-breaker fallback for OPTIONS requests
+      security: []
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    head:
+      summary: Gateway circuit-breaker fallback for HEAD requests
+      security: []
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      summary: Gateway circuit-breaker fallback for PATCH requests
+      security: []
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
+  headers:
+    RateLimitRemaining:
+      description: Remaining requests in the caller's current token-bucket window (present when rate limiting is enabled)
+      schema:
+        type: integer
+        minimum: 0
+    RetryAfter:
+      description: Seconds until at least one token refills
+      schema:
+        type: integer
+        minimum: 1
+  responses:
+    TooManyRequests:
+      description: Per-IP rate limit exceeded (code gateway.rate_limit_exceeded)
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    ServiceUnavailable:
+      description: Upstream service unavailable or circuit breaker open (code SERVICE_UNAVAILABLE)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
   schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: UP
     ProblemDetail:
       type: object
+      description: RFC 9457 Problem Details returned by the Gateway with top-level machine-readable code
       properties:
         type:
           type: string
           format: uri
+          example: urn:monster-tamers:error:service-unavailable
         title:
           type: string
+          example: Service Unavailable
         status:
           type: integer
           format: int32
+          example: 503
         detail:
           type: string
         instance:
           type: string
           format: uri
-        properties:
-          type: object
-          additionalProperties: {}
+        code:
+          type: string
+          example: SERVICE_UNAVAILABLE

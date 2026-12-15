@@ -30,6 +30,7 @@ dedicated guides below:
 | **API Walkthrough** | [docs/api-example.md](docs/api-example.md) | End-to-end `curl` example from registration to battle and history |
 | **OpenAPI Specs** | [docs/openapi/](docs/openapi/) | Committed OpenAPI snapshots (`gateway`, `auth`, `player`, `monster`, `encounter`, `simulator`) |
 | **Project Backlog** | [docs/development-verification/](docs/development-verification/) | Official backlog (`Monster_Tamers_Backlog.xlsx`), acceptance criteria (`Acceptance-Criteria.pdf`), and story dependencies (`Story-Dependencies.pdf`) |
+| **Project Report** | [docs/OMB-report.pdf](docs/OMB-report.pdf) | Final Group OMB project report |
 | **Threat Model** | [docs/security/THREAT_MODEL.md](docs/security/THREAT_MODEL.md) | DFDs, trust boundaries, assets, attack surfaces, STRIDE register, and residual risks |
 | **Submission Deliverables** | [docs/](docs/) | Bundled copies of [Bruno/Postman exports](docs/bruno/), [Locust scripts](docs/performance/), and [GitHub Actions workflows](docs/workflows/) |
 | **Contributing** | [CONTRIBUTING.md](CONTRIBUTING.md) | Branch workflow and repository conventions |
@@ -43,7 +44,7 @@ monster-tamers/
 ├── backend/                  Java 21 + Spring Boot 4 microservices & Docker Compose
 ├── infrastructure/           TLS/secret bootstrap (tls-init), hardened Postgres Dockerfile & smoke test
 ├── tests/                    Bruno collections/exports (`tests/bruno/`) & Locust load tests (`tests/performance/`)
-├── docs/                     Architecture SVG, OpenAPI YAML, backlog PDFs, security, report & submission copies (`bruno/`, `performance/`, `workflows/`)
+├── docs/                     Architecture SVG, OpenAPI YAML, backlog PDFs, security, OMB-report.pdf, performance report & submission copies (`bruno/`, `performance/`, `workflows/`)
 ├── .github/workflows/        GitHub Actions CI (backend, frontend, infrastructure)
 └── README.md
 ```

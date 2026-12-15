@@ -7,6 +7,12 @@ integration tests** for the Auth, Player, Monster, and Encounter services. Publi
 
 - `auth/`, `player/`, `monster/`, `encounter/` — Bruno `.bru` requests grouped
   by service
+- `rules/` — invalid teams, credentials, and token tampering
+- `isolation/` — cross-account ownership boundaries and locked-encounter access
+- `gameplay/` — verifies battle rewards and persistent state before/after a
+  battle and a new login
+- `internal/` — selected internal API cases using a scoped service JWT
+  (component run only)
 - `environments/component.bru` — targets each internal service directly
   (`https://localhost:8081`–`8084`) for component tests
 - `environments/gateway.bru` — targets the API Gateway (`https://localhost:8080`)
@@ -16,30 +22,29 @@ integration tests** for the Auth, Player, Monster, and Encounter services. Publi
   `component.postman_environment.json`, `gateway.postman_environment.json`),
   importable into Bruno or Postman
 
-
-- `gameplay/` — verifies battle rewards and persistent state before/after a battle and a new login.
-- `isolation/` — checks ownership boundaries across two accounts.
-- `rules/` — invalid teams, credentials, locked encounters and token tampering.
-- `internal/` — selected internal API cases using a scoped service JWT (component run only).
-
 ## Prerequisites
 
 - Running Docker stack initialized via `tls-init` (see root
   [README.md](../../README.md#get-started)) so
   `infrastructure/runtime/tls/ca.crt` exists
-- **Node.js 24** (`npx` invokes `@usebruno/cli@2.15.1`), **`jq`**, and **`curl`**
-  *(on Windows use Git Bash or WSL)*
+- **Node.js 24** (`npx` invokes `@usebruno/cli@2.15.1`), **`jq`**, **`curl`**,
+  and **`openssl`** *(required in `component` mode to sign `internalToken`; on
+  Windows use Git Bash or WSL)*
 
 ## Running via CLI (`run.sh`)
 
 Before invoking the Bruno CLI, `tests/bruno/run.sh` automatically:
-1. Registers and confirms a fresh account (reading the 6-digit code from
+1. Registers and confirms a fresh primary account (reading the 6-digit code from
    `auth-service` logs).
 2. Waits for starter monsters and runs battles until a monster earns a pending
    stat point.
-3. Starts a second pending registration so the confirmation endpoint can be
-   tested with live credentials.
-4. Passes `--cacert infrastructure/runtime/tls/ca.crt` to `@usebruno/cli@2.15.1`.
+3. Starts a second pending registration (`pendingEmail`) so the confirmation
+   endpoint can be tested with live credentials.
+4. Registers, confirms, and waits for starter monsters for a second confirmed
+   account (`otherEmail`) used by `isolation/` ownership tests.
+5. In `component` mode, generates a temporary mTLS client-certificate config and
+   signs a short-lived `SCOPE_internal` JWT (`internalToken`).
+6. Passes `--cacert infrastructure/runtime/tls/ca.crt` to `@usebruno/cli@2.15.1`.
 
 ### 1. Full Gateway Integration Tests
 
@@ -88,8 +93,10 @@ All valid (`2xx`) and invalid-input assertions pass. HTML reports are written to
 3. Configure custom CA verification using `infrastructure/runtime/tls/ca.crt`
    (or trust the local CA in your OS store via
    [infrastructure/tls/README.md](../../infrastructure/tls/README.md#trusting-the-local-ca-in-browsers-and-os-stores)).
-4. Set the runtime variables `email`, `password`, `registrationId`, and
-   `confirmationCode` manually before running the collection.
+4. Set the runtime variables `email`, `password`, `pendingEmail`, `otherEmail`,
+   `registrationId`, and `confirmationCode` manually before running the
+   collection (plus `internalToken` with `scope: internal` if running the
+   `internal/` folder in `component` mode).
 
 ## Component mTLS and coverage limitations
 

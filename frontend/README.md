@@ -99,7 +99,7 @@ serves them via a SHA-pinned `alpine:3.25.0` unprivileged Nginx runtime
   cookies (both `https://localhost:3000` and `https://localhost:8080` are
   schemefully same-site).
 - Falls back client-side routes to `/index.html` for `BrowserRouter` SPA paths
-  (`/collection`, `/monsters`, `/team`, `/encounters`, `/history`, `/profile`).
+  (`/collection`, `/monsters`, `/team`, `/encounters`, `/battle-history`, `/profile`).
 
 ---
 

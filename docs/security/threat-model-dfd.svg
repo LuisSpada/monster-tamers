@@ -105,7 +105,7 @@
   <rect x="894" y="64" width="262" height="22" class="badge-tb5"/>
   <text x="1025" y="79" class="badge-text">TB5 · Workstation Secrets ↔ AI Agents</text>
   <text x="1025" y="108" class="corner-title">Local Dev &amp; External LLMs</text>
-  <text x="1025" y="126" class="corner-sub">.env · ca.key · jwt-secret · db-passwords</text>
+  <text x="1025" y="126" class="corner-sub" style="font-size: 10.8px">.env · ca.key · jwt-secret · email-key · db-pw</text>
   <text x="1025" y="143" class="corner-sub">CI .gitignore checks · Prompt hygiene</text>
   <rect x="935" y="156" width="180" height="24" class="threat-pill" stroke="#be185d"/>
   <text x="1025" y="172" class="threat-text" fill="#9d174d">Threats: T14 (Secret Exposure)</text>
@@ -148,7 +148,7 @@
   <rect x="44" y="248" width="346" height="22" class="badge-tb3"/>
   <text x="217" y="263" class="badge-text">TB3 · Private backend Network (mTLS + 60s Service JWTs)</text>
   <rect x="896" y="248" width="260" height="22" class="threat-pill" stroke="#7c3aed"/>
-  <text x="1026" y="263" class="threat-text" fill="#6d28d9">T4, T6, T11, T16, T20 · No internal ports</text>
+  <text x="1026" y="263" class="threat-text" fill="#6d28d9">T4, T16, T20 · No public internal ports</text>
 
   <!-- API Gateway (Dead Center) -->
   <rect x="450" y="266" width="300" height="54" class="node-gateway"/>
@@ -178,7 +178,7 @@
   <!-- Auth Service -->
   <rect x="70" y="378" width="220" height="58" class="node-service"/>
   <text x="180" y="401" class="node-title">Auth Service</text>
-  <text x="180" y="419" class="node-sub">BCrypt · Login Limiter · AES-GCM</text>
+  <text x="180" y="419" class="node-sub" style="font-size: 10.8px">BCrypt · Limiter · AES-GCM · Outbox</text>
 
   <!-- Player Service -->
   <rect x="350" y="378" width="220" height="58" class="node-service"/>
@@ -261,7 +261,7 @@
   <!-- 4 Symmetric DB Cards (Centers: 180, 460, 740, 1020) -->
   <rect x="70" y="660" width="220" height="62" class="node-db"/>
   <text x="180" y="685" class="node-title">Auth PostgreSQL</text>
-  <text x="180" y="704" class="node-sub">Accounts · AES-GCM Email · Tokens</text>
+  <text x="180" y="704" class="node-sub" style="font-size: 10.8px">Accounts · AES-GCM · Tokens · Outbox</text>
 
   <rect x="350" y="660" width="220" height="62" class="node-db"/>
   <text x="460" y="685" class="node-title">Player PostgreSQL</text>

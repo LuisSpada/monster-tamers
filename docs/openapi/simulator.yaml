@@ -4,78 +4,149 @@ info:
   version: 1.0.0
 servers:
 - url: https://simulator-service:8085
+  description: Internal mTLS service endpoint (not routed by the API Gateway)
 paths:
   /internal/battles:
     post:
       summary: Simulate a battle
-      description: 'Internal endpoint called by the Encounter Service (requires SCOPE_internal Service JWT). Runs
-        a deterministic battle simulation (seeded SplitMix64 PRNG, max 10 rounds, Agility turn order, Accuracy-vs-Agility
-        hit/dodge/crit, class abilities with anti-stacking guards, and an exact integer HP% Round-10 tiebreaker).
-
-        '
+      description: >-
+        Internal endpoint called by the Encounter Service over mTLS (requires a
+        short-lived SCOPE_internal Service JWT). Runs a deterministic battle
+        simulation (seeded SplitMix64 PRNG, max 10 rounds, Agility turn order,
+        Accuracy-vs-Agility hit/dodge/crit, class abilities with anti-stacking
+        guards, and an exact integer HP% Round-10 tiebreaker).
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/BattleRequest'
-        required: true
       responses:
         '200':
           description: Battle simulation result
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/BattleResponse'
+        '400':
+          description: Invalid battle request payload (codes common.validation_failed, common.bad_request)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing, invalid, or expired token (code common.unauthorized)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Token lacks required SCOPE_internal authority (code common.forbidden)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal simulation error, e.g. duplicate monster IDs in team (code common.internal_server_error)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       security:
       - bearerAuth: []
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
+    FieldViolation:
+      type: object
+      description: Single invalid field in a common.validation_failed response
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details with a stable machine-readable code
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          example: common.validation_failed
+        errors:
+          type: array
+          description: Present on 400 common.validation_failed responses
+          items:
+            $ref: '#/components/schemas/FieldViolation'
     BattleRequest:
       type: object
+      required:
+      - encounter
+      - team
       properties:
         encounter:
           $ref: '#/components/schemas/EncounterInput'
         team:
           type: array
+          minItems: 1
+          maxItems: 3
           items:
             $ref: '#/components/schemas/MonsterInput'
-          maxItems: 3
-          minItems: 1
-      required:
-      - encounter
-      - team
     EncounterInput:
       type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-          maxLength: 100
-          minLength: 0
-        finalBoss:
-          type: boolean
-        opponents:
-          type: array
-          items:
-            $ref: '#/components/schemas/OpponentInput'
-          maxItems: 10
-          minItems: 1
       required:
       - id
       - name
       - opponents
-    MonsterInput:
-      type: object
       properties:
         id:
           type: string
           format: uuid
         name:
           type: string
+          minLength: 1
           maxLength: 100
-          minLength: 0
+        finalBoss:
+          type: boolean
+        opponents:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/OpponentInput'
+    MonsterInput:
+      type: object
+      required:
+      - id
+      - name
+      - monsterClass
+      - level
+      - stats
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
         monsterClass:
           type: string
           minLength: 1
@@ -86,21 +157,21 @@ components:
           minimum: 1
         stats:
           $ref: '#/components/schemas/StatsInput'
-      required:
-      - id
-      - monsterClass
-      - name
-      - stats
     OpponentInput:
       type: object
+      required:
+      - id
+      - name
+      - monsterClass
+      - level
       properties:
         id:
           type: string
           format: uuid
         name:
           type: string
+          minLength: 1
           maxLength: 100
-          minLength: 0
         monsterClass:
           type: string
           minLength: 1
@@ -109,12 +180,13 @@ components:
           type: integer
           format: int32
           minimum: 1
-      required:
-      - id
-      - monsterClass
-      - name
     StatsInput:
       type: object
+      required:
+      - strength
+      - hp
+      - accuracy
+      - agility
       properties:
         strength:
           type: integer
@@ -127,8 +199,8 @@ components:
         accuracy:
           type: integer
           format: int32
-          maximum: 100
           minimum: 1
+          maximum: 100
         agility:
           type: integer
           format: int32
@@ -143,8 +215,17 @@ components:
           format: int32
         side:
           type: string
+          enum:
+          - player
+          - enemy
         kind:
           type: string
+          enum:
+          - info
+          - control
+          - heal
+          - damage
+          - defeat
         message:
           type: string
     BattleParticipant:
@@ -157,6 +238,11 @@ components:
           type: string
         monsterClass:
           type: string
+          enum:
+          - Fighter
+          - Guardian
+          - Shaman
+          - Trickster
         level:
           type: integer
           format: int32
@@ -178,9 +264,14 @@ components:
           format: date-time
         outcome:
           type: string
+          enum:
+          - victory
+          - defeat
         rounds:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 10
         participants:
           type: array
           items:
@@ -189,8 +280,3 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BattleEvent'
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT

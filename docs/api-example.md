@@ -173,15 +173,15 @@ curl --cacert $CA -X POST $API/encounters/00000000-0000-0000-0000-000000000001/b
   "rounds": 7,
   "participants": [
     {"monsterId": "f25d0fea-867b-433b-99cc-bce62404de7e", "name": "Sly Raccoon", "monsterClass": "Trickster", "level": 1},
-    {"monsterId": "e0ac34a2-353e-4f64-9c99-c0402acd3fa8", "name": "Wily Weasel", "monsterClass": "Trickster", "level": 1},
-    {"monsterId": "956ff476-de0f-4ba6-974b-87bd71631177", "name": "Wily Weasel", "monsterClass": "Trickster", "level": 1}
+    {"monsterId": "e0ac34a2-353e-4f64-9c99-c0402acd3fa8", "name": "Fierce Fox", "monsterClass": "Fighter", "level": 1},
+    {"monsterId": "956ff476-de0f-4ba6-974b-87bd71631177", "name": "Sturdy Cub", "monsterClass": "Guardian", "level": 1}
   ],
   "rewards": {
     "egg": null,
     "xp": [
       {"monsterId": "f25d0fea-867b-433b-99cc-bce62404de7e", "name": "Sly Raccoon", "xpGained": 39},
-      {"monsterId": "e0ac34a2-353e-4f64-9c99-c0402acd3fa8", "name": "Wily Weasel", "xpGained": 41},
-      {"monsterId": "956ff476-de0f-4ba6-974b-87bd71631177", "name": "Wily Weasel", "xpGained": 42}
+      {"monsterId": "e0ac34a2-353e-4f64-9c99-c0402acd3fa8", "name": "Fierce Fox", "xpGained": 41},
+      {"monsterId": "956ff476-de0f-4ba6-974b-87bd71631177", "name": "Sturdy Cub", "xpGained": 42}
     ],
     "levelUps": []
   },

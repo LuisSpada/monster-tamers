@@ -108,7 +108,8 @@ infrastructure/runtime/
 │   ├── monster.txt
 │   └── encounter.txt
 ├── mounts/
-│   └── <service>/{tls,secrets}/
+│   ├── <service>/{tls,secrets}/
+│   └── locust/tls/ca.crt
 └── tls/
     ├── ca.crt
     ├── ca.key

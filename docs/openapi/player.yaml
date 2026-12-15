@@ -4,6 +4,7 @@ info:
   version: 1.0.0
 servers:
 - url: https://localhost:8080
+  description: Public API Gateway (routes /api/players/** only)
 security:
 - bearerAuth: []
 paths:
@@ -14,20 +15,19 @@ paths:
         '200':
           description: Player profile
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/PlayerProfileResponse'
         '401':
-          description: Authentication required
+          $ref: '#/components/responses/Unauthorized'
   /api/players/me/progress:
     get:
       summary: Get the current player's overall progress
-      description: 'Composed by the Player Service from the persisted data of the
-        Monster Service (collection size, team size, pending stat points) and the
-        Encounter Service (cleared encounters, wins and losses, final boss). The values
-        are never supplied by the client.
-
-        '
+      description: >-
+        Composed by the Player Service from the persisted data of the Monster
+        Service (collection size, team size, pending stat points) and the
+        Encounter Service (cleared encounters, wins and losses, final boss).
+        The values are never supplied by the client.
       responses:
         '200':
           description: Player progress
@@ -36,70 +36,97 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlayerProgress'
         '401':
-          description: Authentication required
-          content:
-            '*/*':
-              schema:
-                $ref: '#/components/schemas/PlayerProgressResponse'
+          $ref: '#/components/responses/Unauthorized'
         '502':
-          description: The Monster or Encounter Service returned no usable data (code
-            player.progress_unavailable)
+          description: The Monster or Encounter Service returned no usable data (code player.progress_unavailable)
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/PlayerProgressResponse'
+                $ref: '#/components/schemas/Problem'
   /internal/players:
+    servers:
+    - url: https://player-service:8082
+      description: Internal mTLS service endpoint (not routed by the API Gateway)
     post:
-      tags:
-      - internal-player-controller
-      operationId: create
+      summary: Initialize a player profile for an account
+      description: >-
+        Internal endpoint called by the Auth Service over mTLS. Requires a
+        short-lived Service JWT with the SCOPE_internal authority.
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/CreatePlayerRequest'
-        required: true
       responses:
         '200':
-          description: OK
-      summary: Initialize a player profile for an account
+          description: Player profile initialized (idempotent)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Malformed parameter or invalid request body (codes common.bad_request, common.validation_failed)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing, invalid, or expired token (code common.unauthorized)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Token lacks required SCOPE_internal authority (code common.forbidden)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   schemas:
-    PlayerProgress:
+    FieldViolation:
       type: object
+      description: Single invalid field in a common.validation_failed response
       properties:
-        playerName:
+        field:
           type: string
-        collectionSize:
-          type: integer
-        teamSize:
-          type: integer
-        encountersCleared:
-          type: integer
-        encountersTotal:
-          type: integer
-        pendingPoints:
-          type: integer
-          description: Unspent stat points over the whole collection
-        finalBossDefeated:
-          type: boolean
-        wins:
-          type: integer
-        losses:
-          type: integer
-    CreatePlayerRequest:
+        code:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+    Problem:
       type: object
+      description: RFC 9457 Problem Details with a stable machine-readable code
       properties:
-        accountId:
+        type:
           type: string
-          format: uuid
-      required:
-      - accountId
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          example: player.progress_unavailable
+        errors:
+          type: array
+          description: Present on 400 common.validation_failed responses
+          items:
+            $ref: '#/components/schemas/FieldViolation'
     PlayerProfileResponse:
       type: object
       properties:
@@ -108,7 +135,7 @@ components:
           format: uuid
         nickname:
           type: string
-    PlayerProgressResponse:
+    PlayerProgress:
       type: object
       properties:
         playerName:
@@ -128,6 +155,7 @@ components:
         pendingPoints:
           type: integer
           format: int32
+          description: Unspent stat points over the whole collection
         finalBossDefeated:
           type: boolean
         wins:
@@ -136,3 +164,11 @@ components:
         losses:
           type: integer
           format: int32
+    CreatePlayerRequest:
+      type: object
+      required:
+      - accountId
+      properties:
+        accountId:
+          type: string
+          format: uuid

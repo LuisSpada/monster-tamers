@@ -49,7 +49,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
         '401':
-          description: Missing, expired, unknown, or revoked refresh token (code auth.refresh_token_invalid)
+          description: Missing, expired, unknown, or revoked refresh token (code auth.refresh_token_invalid; clears refresh_token cookie)
           content:
             application/problem+json:
               schema:
@@ -144,6 +144,18 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    FieldViolation:
+      type: object
+      description: Single invalid field in a common.validation_failed response
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
     Problem:
       type: object
       description: RFC 9457 Problem Details with a stable machine-readable code
@@ -156,9 +168,16 @@ components:
           type: integer
         detail:
           type: string
+        instance:
+          type: string
         code:
           type: string
           example: auth.email_taken
+        errors:
+          type: array
+          description: Present on 400 common.validation_failed responses
+          items:
+            $ref: '#/components/schemas/FieldViolation'
     LoginRequest:
       type: object
       required:
@@ -168,9 +187,11 @@ components:
         email:
           type: string
           format: email
+          minLength: 1
           maxLength: 254
         password:
           type: string
+          minLength: 1
           maxLength: 72
     LoginResponse:
       type: object
@@ -189,6 +210,7 @@ components:
         email:
           type: string
           format: email
+          minLength: 1
           maxLength: 254
         password:
           type: string
@@ -196,6 +218,7 @@ components:
           maxLength: 72
         confirmPassword:
           type: string
+          minLength: 1
           maxLength: 72
           description: Must equal password
     RegistrationResponse:
